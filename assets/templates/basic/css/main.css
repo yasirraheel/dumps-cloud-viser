@@ -3915,7 +3915,7 @@ input[type=number] {
 }
 
 .exam-image-frame {
-    max-height: 520px;
+    max-height: min(70vh, 720px);
     overflow: auto;
     position: relative;
     scrollbar-width: none;
@@ -3994,9 +3994,12 @@ input[type=number] {
 
 .exam-image-frame img {
     display: block;
+    height: auto;
+    max-width: 100%;
     margin: 0 auto;
     transition: transform .15s ease;
     user-select: none;
+    width: auto;
     transform: scale(var(--exam-image-scale));
     transform-origin: left top;
     -webkit-user-drag: none;
