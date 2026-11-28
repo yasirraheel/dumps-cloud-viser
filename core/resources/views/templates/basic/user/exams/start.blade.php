@@ -191,6 +191,12 @@
                     const isFullscreen=document.fullscreenElement===examSurface;
                     if(isFullscreen){
                         hasEnteredFullscreen=true;
+                        return;
+                    }
+                    if(examSecurityEnabled&&hasEnteredFullscreen&&!submitting&&!submittedByTimer){
+                        setPaused(true,false);
+                        showSecurityOverlay('fullscreen_exit',{},false,false);
+                        persistSession();
                     }
                 });
                 syncFullscreenToggle();
@@ -246,7 +252,7 @@
                     securityEventCooldowns.set(event,now);
                     fetch(securityEventUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({event,metadata})}).catch(()=>null);
                 }
-                function showSecurityOverlay(event,metadata={},temporary=false){
+                function showSecurityOverlay(event,metadata={},temporary=false,shouldLog=true){
                     if(!examSecurityEnabled||!securityOverlay)return;
                     if(securityNoticeTimer)window.clearTimeout(securityNoticeTimer);
                     securityOverlayOpen=true;
@@ -258,13 +264,16 @@
                         contextmenu:'Inspection and context-menu actions are restricted.',
                         print_attempt:'Printing exam content is restricted.',
                         shortcut_attempt:'This shortcut was blocked while protecting exam content.',
-                        devtools_suspected:'Developer tools were detected. Please keep the exam content protected.'
+                        devtools_suspected:'Developer tools were detected. Please keep the exam content protected.',
+                        visibility_hidden:'Your exam is paused because the exam tab is no longer active. Return to continue.',
+                        window_blur:'Your exam is paused while the exam window is not active. Return to continue.',
+                        fullscreen_exit:'Your exam is paused because full-screen mode was exited.'
                     };
                     if(securityOverlayText)securityOverlayText.textContent=securityMessages[event]||'This exam content is protected.';
                     securityOverlay.hidden=false;
                     securityOverlay.setAttribute('aria-hidden','false');
                     requestAnimationFrame(()=>securityOverlay.classList.add('is-visible'));
-                    logSecurityEvent(event,metadata);
+                    if(shouldLog)logSecurityEvent(event,metadata);
                     if(temporary)securityNoticeTimer=window.setTimeout(hideSecurityOverlay,2600);
                 }
                 function hideSecurityOverlay(){
@@ -824,7 +833,17 @@
                     finally{loading=false;refresh();hideActionLoader()}
                 });
                 showAnswer?.addEventListener('click',revealCurrent);
-                document.addEventListener('visibilitychange',()=>{updatePauseDialog();renderClock();persistSession()});
+                document.addEventListener('visibilitychange',()=>{
+                    if(document.hidden&&!submitting&&!submittedByTimer){
+                        setPaused(true,false);
+                        showSecurityOverlay('visibility_hidden',{},false,false);
+                        persistSession();
+                    }else{
+                        updatePauseDialog();
+                        renderClock();
+                        persistSession();
+                    }
+                });
                 function isExamContentTarget(target){
                     if(!examSecurityEnabled)return false;
                     const pageTarget=!target||target===document||target===document.body;
@@ -864,13 +883,29 @@
                         }
                     }
                 },true);
+                // Some operating systems expose PrintScreen on keyup only.
+                // Keep a second lightweight hook so the protection notice and
+                // dedicated screen-capture event still appear in that case.
+                document.addEventListener('keyup',event=>{
+                    const key=String(event.key||'').toLowerCase();
+                    const screenCaptureKey=event.code==='PrintScreen'||['printscreen','snapshot','prtsc'].includes(key);
+                    if(!screenCaptureKey||!isExamContentTarget(event.target)||submitting||submittedByTimer||securityOverlayOpen)return;
+                    event.preventDefault();
+                    setPaused(true,false);
+                    showSecurityOverlay('screen_capture',{key,code:event.code||null},false);
+                    persistSession();
+                },true);
                 window.addEventListener('beforeprint',()=>{
                     setPaused(true,false);
                     showSecurityOverlay('print_attempt',{},false);
                     persistSession();
                 });
                 window.addEventListener('blur',()=>{
-                    if(!submitting&&!submittedByTimer)persistSession();
+                    if(!submitting&&!submittedByTimer){
+                        setPaused(true,false);
+                        showSecurityOverlay('window_blur',{},false,false);
+                        persistSession();
+                    }
                 });
                 window.addEventListener('pagehide',()=>{
                     if(!submitting&&!submittedByTimer)persistSession();
