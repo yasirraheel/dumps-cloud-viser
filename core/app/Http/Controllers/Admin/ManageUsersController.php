@@ -148,7 +148,7 @@ class ManageUsersController extends Controller {
             // Historical events remain available to admins, but they no longer
             // contribute to the user's next automatic suspension threshold.
             $user->exam_security_violation_reset_at = now();
-            $notify[]         = ['success', 'User unbanned successfully'];
+            $notify[]         = ['success', 'User unbanned successfully. Previous exam-security violations were reset.'];
         }
         $user->save();
         return back()->withNotify($notify);
