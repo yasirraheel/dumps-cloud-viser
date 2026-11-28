@@ -84,7 +84,10 @@ Route::middleware('auth')->name('user.')->group(function () {
                 Route::post('attempt/{id}/confirm-drag-drop/{index}', 'confirmDragDrop')->name('drag-drop.confirm')->middleware('throttle:60,1');
                 Route::post('attempt/{id}/session', 'saveSession')->name('session.save')->middleware('throttle:120,1');
                 Route::post('attempt/{id}/security-event', 'securityEvent')->name('security.event')->middleware('throttle:60,1');
-                Route::post('attempt/{id}/submit', 'submit')->name('submit')->middleware('throttle:exam-submit');
+                // Submission is already protected by auth, active-attempt lookup,
+                // plan checks, and the signed exam-access token. Do not throttle
+                // this endpoint: the timer-expiry submit must not become a 429.
+                Route::post('attempt/{id}/submit', 'submit')->name('submit');
                 Route::get('certificate/download/{slug}', 'certificateDownload')->name('certificate.download');
             });
             Route::controller('ProfileController')->group(function () {
