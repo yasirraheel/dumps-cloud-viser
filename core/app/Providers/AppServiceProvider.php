@@ -9,8 +9,11 @@ use App\Models\Deposit;
 use App\Models\Frontend;
 use App\Models\SupportTicket;
 use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider {
@@ -25,6 +28,13 @@ class AppServiceProvider extends ServiceProvider {
      * Bootstrap any application services.
      */
     public function boot(): void {
+        RateLimiter::for('exam-submit', function (Request $request) {
+            $userKey = $request->user()?->getAuthIdentifier() ?? $request->ip();
+            $attemptKey = (string) $request->route('id');
+
+            return Limit::perMinute(30)->by("exam-submit:{$userKey}:{$attemptKey}");
+        });
+
         if (!cache()->get('SystemInstalled')) {
             $envFilePath = base_path('.env');
             if (!file_exists($envFilePath)) {

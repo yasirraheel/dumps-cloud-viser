@@ -222,7 +222,9 @@
                 const review=document.getElementById('markReview');
                 const showAnswer=document.getElementById('showAnswer');
                 const scoreBox=document.getElementById('liveScore');
-                const totalQuestions=Math.min(Number(@json($questionCount)),nav.length||Number(@json($questionCount)));
+                // The enabled navigation items are the authoritative flow. Locked
+                // questions must never affect the last-question decision.
+                const totalQuestions=nav.length||Number(@json($questionCount));
                 const questionUrl='{{ route('user.exam.question', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const answerUrl='{{ route('user.exam.answer.reveal', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const dragConfirmUrl='{{ route('user.exam.drag-drop.confirm', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
@@ -416,9 +418,9 @@
                 }
                 function refresh(keepView=false){
                     nav.forEach((button,index)=>{const incorrect=incorrectIndexes.has(index);button.classList.toggle('is-current',index===current);button.classList.toggle('is-answered',answeredIndexes.has(index)&&!incorrect);button.classList.toggle('is-review',reviewed.has(index));button.classList.toggle('is-incorrect',incorrect);button.disabled=loading});
-                    const isLastQuestion=current>=totalQuestions-1;
+                    const isLastQuestion=totalQuestions<=1||current>=totalQuestions-1;
                     const showNext=!isLastQuestion;
-                    prev.disabled=loading||current===0;next.disabled=loading;const readyForNext=requiredActionComplete();next.textContent=readyForNext?'@lang('Next')':'@lang('Skip')';next.setAttribute('aria-label',readyForNext?'@lang('Next')':'@lang('Skip')');next.classList.toggle('btn--dark',!readyForNext);next.classList.toggle('btn--base',readyForNext);next.classList.toggle('d-none',!showNext);next.hidden=!showNext;next.style.display=showNext?'':'none';submit.classList.toggle('d-none',showNext);submit.hidden=showNext;submit.style.display=showNext?'none':'';
+                    prev.disabled=loading||current===0;next.disabled=loading||!showNext;const readyForNext=requiredActionComplete();next.textContent=readyForNext?'@lang('Next')':'@lang('Skip')';next.setAttribute('aria-label',readyForNext?'@lang('Next')':'@lang('Skip')');next.setAttribute('aria-hidden',String(!showNext));next.classList.toggle('btn--dark',!readyForNext);next.classList.toggle('btn--base',readyForNext);next.classList.toggle('d-none',!showNext);next.hidden=!showNext;next.style.setProperty('display',showNext?'':'none','important');submit.classList.toggle('d-none',showNext);submit.hidden=showNext;submit.setAttribute('aria-hidden',String(showNext));submit.disabled=loading;submit.style.setProperty('display',showNext?'none':'','important');
                     review.disabled=loading;review.classList.toggle('btn--warning',reviewed.has(current));
                     review.innerHTML=reviewed.has(current)?'<i class="las la-flag"></i><span>@lang('Remove Review')</span>':'<i class="las la-flag"></i><span>@lang('Mark for Review')</span>';
                     if(showAnswer){showAnswer.disabled=loading||revealed.has(current);showAnswer.innerHTML=revealed.has(current)?'<i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Answer revealed')</span>':'<i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span>'}
