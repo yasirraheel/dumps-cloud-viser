@@ -245,7 +245,7 @@
                 let answeredIndexes=new Set((@json($answeredIndexes)||[]).map(Number));
                 let secondsRemaining=@json($sessionRemaining);
                 let timerPaused=Boolean(@json($sessionPaused))||document.hidden,loading=false,submitting=false,submittedByTimer=false;
-                let sessionSaveQueue=Promise.resolve(),dragConfirmationPending=false,hasEnteredFullscreen=false,securityOverlayOpen=false,securityNoticeTimer=null,lastScreenCaptureShortcutAt=0;
+                let sessionSaveRequest=null,sessionSaveLatest=null,dragConfirmationPending=false,hasEnteredFullscreen=false,securityOverlayOpen=false,securityNoticeTimer=null,lastScreenCaptureShortcutAt=0;
                 const securityEventCooldowns=new Map();
                 function logSecurityEvent(event,metadata={}){
                     if(!examSecurityEnabled)return;
@@ -399,15 +399,26 @@
                 }
                 async function persistSession(){
                     if(!saveUrl||!form||!step()||dragConfirmationPending)return null;
-                    try{
-                        sessionSaveQueue=sessionSaveQueue.catch(()=>null).then(async()=>{
-                            const {response,payload}=await fetchJsonWithTimeout(saveUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'Cache-Control':'no-cache'}),body:JSON.stringify(sessionPayload())},7000);
-                            return response.ok?payload:null;
-                        }).catch(()=>null);
-                        const payload=await sessionSaveQueue;
-                        if(!payload?.success)return null;
-                        updateScore(payload.live_score);return payload;
-                    }catch(error){return null}
+                    // Coalesce timer/focus events into one in-flight request. The
+                    // old serial queue could build a backlog and make the final
+                    // time-up submit collide with stale session saves.
+                    sessionSaveLatest=sessionPayload();
+                    if(sessionSaveRequest)return sessionSaveRequest;
+                    sessionSaveRequest=(async()=>{
+                        let responsePayload=null;
+                        try{
+                            while(sessionSaveLatest){
+                                const payloadToSave=sessionSaveLatest;
+                                sessionSaveLatest=null;
+                                const {response,payload}=await fetchJsonWithTimeout(saveUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'Cache-Control':'no-cache'}),body:JSON.stringify(payloadToSave)},7000);
+                                responsePayload=response.ok?payload:null;
+                                if(responsePayload?.success)updateScore(responsePayload.live_score);
+                            }
+                        }catch(error){responsePayload=null}
+                        finally{sessionSaveRequest=null}
+                        return responsePayload;
+                    })();
+                    return sessionSaveRequest;
                 }
                 function keepQuestionInView(){
                     const rect=container.getBoundingClientRect();
@@ -845,14 +856,15 @@
                 });
                 showAnswer?.addEventListener('click',revealCurrent);
                 document.addEventListener('visibilitychange',()=>{
+                    const wasPaused=timerPaused;
                     if(document.hidden&&!submitting&&!submittedByTimer){
                         setPaused(true,false);
                         showSecurityOverlay('visibility_hidden',{},false,false);
-                        persistSession();
+                        if(!wasPaused)persistSession();
                     }else{
                         updatePauseDialog();
                         renderClock();
-                        persistSession();
+                        if(wasPaused&&!document.hidden)persistSession();
                     }
                 });
                 function isExamContentTarget(target){
@@ -917,11 +929,12 @@
                 });
                 window.addEventListener('blur',()=>{
                     if(!submitting&&!submittedByTimer){
-                        setPaused(true,false);
                         const screenCaptureShortcut=Date.now()-lastScreenCaptureShortcutAt<1500;
+                        const wasPaused=timerPaused;
+                        setPaused(true,false);
                         showSecurityOverlay(screenCaptureShortcut?'screen_capture':'window_blur',screenCaptureShortcut?{source:'os_screenshot_shortcut'}:{},false,screenCaptureShortcut);
                         lastScreenCaptureShortcutAt=0;
-                        persistSession();
+                        if(!wasPaused)persistSession();
                     }
                 });
                 window.addEventListener('pagehide',()=>{
@@ -955,74 +968,9 @@
                 submitConfirmation?.querySelectorAll('[data-submit-confirmation-cancel]').forEach(button=>button.addEventListener('click',hideSubmitConfirmation));
                 confirmSubmitButton?.addEventListener('click',submitExam);
                 form?.addEventListener('submit',async event=>{if(submittedByTimer){attemptedIndexes.add(current);showActionLoader('@lang('Submitting exam')','@lang('Your answers are being submitted.')');return}event.preventDefault();if(submitting)return;showSubmitConfirmation()});
-                function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%5===0&&!step()?.querySelector('.drag-question'))persistSession()}
+                function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%30===0&&!step()?.querySelector('.drag-question'))persistSession()}
                 bindCurrent();renderClock();updatePauseDialog();updateWatermarkClock();setInterval(updateWatermarkClock,30000);if(timerPaused)persistSession();if(secondsRemaining!==null&&secondsRemaining!==undefined){tick();setInterval(tick,1000)}
                 if(revealed.has(current))revealCurrent();
             })();
         </script>
-        <template>
-        (function($){'use strict';const form=document.getElementById('examForm'),steps=[...document.querySelectorAll('.exam-step')],nav=[...document.querySelectorAll('.question-nav-item')],prev=document.getElementById('previousQuestion'),next=document.getElementById('nextQuestion'),submit=document.getElementById('submitExam'),review=document.getElementById('markReview'),showAnswer=document.getElementById('showAnswer'),saveUrl='{{ route('user.exam.session.save', $attendExam->id) }}',csrfToken=document.querySelector('meta[name="csrf-token"]')?.content||'{{ csrf_token() }}';let current=Math.max(0,Math.min(steps.length-1,Number(@json($sessionIndex))||0)),reviewed=new Set((@json($sessionFlagged) || []).map(Number)),revealed=new Set((@json($sessionRevealed) || []).map(Number)),committed=new Set((@json($sessionCommitted) || []).map(Number)),secondsRemaining=@json($sessionRemaining === null ? ((int) $exam->duration * 60) : (int) $sessionRemaining),timerPaused=document.hidden,saveTimer=null,submittedByTimer=false;
-            const savedAnswers=@json($sessionAnswers),savedAnswerData=@json($sessionAnswerData);
-            steps.forEach(step=>{const questionId=step.dataset.questionId,saved=savedAnswers?.[questionId],savedValues=Array.isArray(saved)?saved.map(String):(saved===undefined||saved===null?[]:[String(saved)]);step.querySelectorAll('.answer-input').forEach(input=>{input.checked=savedValues.includes(String(input.value))});const drag=step.querySelector('.drag-answer-data');if(drag)drag.value=JSON.stringify(savedAnswerData?.[questionId]||{});});
-            function answered(step){if(!step)return false;const choice=[...step.querySelectorAll('.answer-input')].some(input=>input.checked),drag=step.querySelector('.drag-answer-data');let dragAnswered=false;try{dragAnswered=Boolean(drag&&Object.keys(JSON.parse(drag.value||'{}')).length)}catch(e){}return choice||dragAnswered}
-            function collectAnswers(){const answers={},answerData={};steps.forEach(step=>{const id=step.dataset.questionId,inputs=[...step.querySelectorAll('.answer-input')],checked=inputs.filter(input=>input.checked).map(input=>Number(input.value));if(checked.length)answers[id]=inputs.some(input=>input.type==='checkbox')?checked:checked[0];const drag=step.querySelector('.drag-answer-data');if(drag){try{const value=JSON.parse(drag.value||'{}');if(Object.keys(value).length)answerData[id]=value}catch(e){}}});return {answers,answerData}}
-            function sessionPayload(){const collected=collectAnswers();return { _token:csrfToken, current_question:current, remaining_seconds:secondsRemaining, answers:collected.answers, answer_data:collected.answerData, flagged_questions:[...reviewed], revealed_questions:[...revealed], committed_questions:[...committed] }}
-            function persistSession(){if(!saveUrl||!form)return Promise.resolve();const request=fetch(saveUrl,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'Cache-Control':'no-cache'},body:JSON.stringify(sessionPayload())}).catch(()=>null);return request}
-            function refresh(shouldScroll=false){steps.forEach((step,i)=>step.classList.toggle('is-active',i===current));nav.forEach((button,i)=>{button.classList.toggle('is-current',i===current);button.classList.toggle('is-answered',answered(steps[i]));button.classList.toggle('is-review',reviewed.has(i))});$('#questionCounter').text('@lang('Question') '+(current+1)+' @lang('of') '+steps.length);$('#answeredCount').text(steps.filter(answered).length);prev.disabled=current===0;next.classList.toggle('d-none',current===steps.length-1);submit.classList.toggle('d-none',current!==steps.length-1);review.classList.toggle('btn--warning',reviewed.has(current));review.innerHTML=reviewed.has(current)?'<i class="las la-flag"></i><span>@lang('Remove Review')</span>':'<i class="las la-flag"></i><span>@lang('Mark for Review')</span>';if(showAnswer){const area=steps[current].querySelector('.exam-explanation');showAnswer.innerHTML=area?.classList.contains('is-visible')?'<i class="las la-eye-slash"></i> @lang('Hide Answer')':'<i class="las la-lightbulb"></i> @lang('Show Answer')'}if(shouldScroll)steps[current].scrollIntoView({behavior:'smooth',block:'start'})}
-            function renderClock(){const safe=Math.max(0,Number(secondsRemaining)||0);$('.exam-countdown-time__hrs').text(String(Math.floor(safe/3600)).padStart(2,'0'));$('.exam-countdown-time__min').text(String(Math.floor((safe%3600)/60)).padStart(2,'0'));$('.exam-countdown-time__sec').text(String(safe%60).padStart(2,'0'))}
-            function tick(){if(timerPaused)return;if(secondsRemaining<=0){if(!submittedByTimer&&form){submittedByTimer=true;persistSession().finally(()=>form.submit())}return}secondsRemaining-=1;renderClock();if(secondsRemaining%5===0)persistSession()}renderClock();tick();setInterval(tick,1000);
-            next.addEventListener('click',()=>{if(current<steps.length-1){persistSession();current++;refresh(true)}});prev.addEventListener('click',()=>{if(current>0){persistSession();current--;refresh(true)}});nav.forEach((button,i)=>button.addEventListener('click',()=>{persistSession();current=i;refresh(true)}));review.addEventListener('click',()=>{reviewed.has(current)?reviewed.delete(current):reviewed.add(current);refresh();persistSession()});showAnswer?.addEventListener('click',()=>{const area=steps[current].querySelector('.exam-explanation');if(!area)return;area.classList.toggle('is-visible');if(area.classList.contains('is-visible'))steps[current].querySelectorAll('[data-correct="1"]').forEach(option=>option.classList.add('is-correct'));revealed.add(current);refresh();persistSession()});document.querySelectorAll('.answer-input').forEach(input=>input.addEventListener('change',()=>{refresh();persistSession()}));
-            document.querySelectorAll('.drag-question').forEach(question=>{
-                const hidden=question.querySelector('.drag-answer-data'),initialPlacements=JSON.parse(hidden?.value||'{}'),placements={...initialPlacements},items=[...question.querySelectorAll('.drag-item')],targets=[...question.querySelectorAll('.drag-target')];
-                let selected=null,dragged=null;
-                const targetForItem=item=>Object.keys(placements).find(target=>placements[target]===item)||null;
-                const remove=(targetName)=>{if(!Object.prototype.hasOwnProperty.call(placements,targetName))return;delete placements[targetName];selected=null;render()};
-                const place=(targetName,item)=>{
-                    if(!item||!items.some(source=>source.dataset.item===item))return;
-                    const previousTarget=targetForItem(item);
-                    if(previousTarget&&previousTarget!==targetName)delete placements[previousTarget];
-                    placements[targetName]=item;selected=null;render();
-                };
-                const render=()=>{
-                    const assigned=Object.values(placements),assignedCount=Object.keys(placements).length;
-                    items.forEach(item=>{
-                        const isPlaced=assigned.includes(item.dataset.item);
-                        item.classList.toggle('is-placed',isPlaced);
-                        item.classList.toggle('is-selected',selected===item.dataset.item&&!isPlaced);
-                        item.draggable=!isPlaced;
-                        item.title=isPlaced?'Click to recall this item':'Click to select or drag to a target';
-                    });
-                    targets.forEach(target=>{
-                        const targetName=target.dataset.target,item=placements[targetName],slot=target.querySelector('.drag-target-slot');
-                        target.classList.toggle('ready-for-drop',Boolean(selected&&!item));
-                        if(item){
-                            slot.innerHTML='<div class="drag-assigned-item"><span class="drag-handle"><i class="las la-grip-vertical"></i></span><span class="drag-item-text"></span><button type="button" class="drag-remove" title="@lang('Remove item')"><i class="las la-times"></i></button></div>';
-                            slot.querySelector('.drag-item-text').textContent=item;
-                            slot.querySelector('.drag-remove').addEventListener('click',event=>{event.stopPropagation();remove(targetName)});
-                        }else{
-                            slot.innerHTML='<span class="drag-placeholder">@lang('Drop an item here')</span>';
-                        }
-                    });
-                    question.querySelector('.drag-item-count').textContent=(items.length-assignedCount)+' @lang('left')';
-                    question.querySelector('.drag-match-count').textContent=assignedCount+' / '+targets.length+' @lang('assigned')';
-                    question.querySelector('.drag-reset').classList.toggle('d-none',assignedCount===0);
-                    hidden.value=JSON.stringify(placements);refresh();persistSession();
-                };
-                items.forEach(item=>{
-                    item.addEventListener('dragstart',event=>{if(item.classList.contains('is-placed')){event.preventDefault();return}dragged=item.dataset.item;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',dragged)});
-                    item.addEventListener('dragend',()=>{dragged=null;targets.forEach(target=>target.classList.remove('is-over'))});
-                    item.addEventListener('click',()=>{if(item.classList.contains('is-placed')){const assignedTarget=targetForItem(item.dataset.item);if(assignedTarget)remove(assignedTarget);return}selected=selected===item.dataset.item?null:item.dataset.item;render()});
-                });
-                targets.forEach(target=>{
-                    target.addEventListener('dragover',event=>{event.preventDefault();target.classList.add('is-over');event.dataTransfer.dropEffect='move'});
-                    target.addEventListener('dragleave',()=>target.classList.remove('is-over'));
-                    target.addEventListener('drop',event=>{event.preventDefault();target.classList.remove('is-over');place(target.dataset.target,event.dataTransfer.getData('text/plain')||dragged)});
-                    target.addEventListener('click',()=>{if(selected)place(target.dataset.target,selected);else if(placements[target.dataset.target])remove(target.dataset.target)});
-                });
-                question.querySelector('.drag-reset').addEventListener('click',()=>{Object.keys(placements).forEach(target=>delete placements[target]);selected=null;render()});
-                render();
-            });
-            document.addEventListener('visibilitychange',()=>{timerPaused=document.hidden;persistSession();renderClock()});window.addEventListener('pagehide',()=>{persistSession()});form?.addEventListener('submit',event=>{if(!submittedByTimer)persistSession();form.querySelectorAll('button[type="submit"]').forEach(button=>{button.disabled=true;button.innerHTML='<i class="las la-spinner la-spin"></i> @lang('Submitting...')'})});refresh();
-        })(jQuery);
-    </template>
 @endpush
