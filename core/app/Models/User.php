@@ -30,6 +30,7 @@ class User extends Authenticatable {
         'kyc_data'          => 'object',
         'ver_code_send_at'  => 'datetime',
         'exam_preferences'  => 'array',
+        'exam_security_violation_reset_at' => 'datetime',
     ];
 
     public function plan() {

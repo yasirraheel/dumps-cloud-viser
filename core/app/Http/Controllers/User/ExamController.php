@@ -592,6 +592,9 @@ class ExamController extends Controller {
             return response()->json(['success' => true, 'enforced' => false]);
         }
 
+        $currentUser = auth()->user();
+        $violationResetAt = $currentUser?->exam_security_violation_reset_at;
+
         $event = (string) $request->input('event');
         abort_unless(in_array($event, $allowedEvents, true), 422, 'Invalid security event.');
 
@@ -623,6 +626,7 @@ class ExamController extends Controller {
             $request,
             $violationEvents,
             $settings,
+            $violationResetAt,
             &$violationCount,
             &$autoSuspended
         ) {
@@ -644,6 +648,9 @@ class ExamController extends Controller {
             $violationCount = DB::table('exam_security_events')
                 ->where('user_id', auth()->id())
                 ->whereIn('event', $violationEvents)
+                ->when($violationResetAt, function ($query) use ($violationResetAt) {
+                    $query->where('created_at', '>', $violationResetAt);
+                })
                 ->count();
             $threshold = max(2, (int) ($settings->exam_security_violation_limit ?? 5));
             if ($violationCount < $threshold) {

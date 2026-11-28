@@ -68,23 +68,40 @@ class ExamSecurityController extends Controller
         $userIds = $events->getCollection()->pluck('user_id')->filter()->unique()->values();
         $violationCounts = $userIds->isEmpty()
             ? collect()
-            : DB::table('exam_security_events')
-                ->whereIn('user_id', $userIds)
-                ->whereIn('event', self::VIOLATION_EVENTS)
-                ->select('user_id', DB::raw('COUNT(*) as total'))
-                ->groupBy('user_id')
-                ->pluck('total', 'user_id');
+            : DB::table('exam_security_events as counted_events')
+                ->leftJoin('users as counted_users', 'counted_users.id', '=', 'counted_events.user_id')
+                ->whereIn('counted_events.user_id', $userIds)
+                ->whereIn('counted_events.event', self::VIOLATION_EVENTS)
+                ->where(function ($query) {
+                    $query->whereNull('counted_users.exam_security_violation_reset_at')
+                        ->orWhereColumn('counted_events.created_at', '>', 'counted_users.exam_security_violation_reset_at');
+                })
+                ->select('counted_events.user_id', DB::raw('COUNT(*) as total'))
+                ->groupBy('counted_events.user_id')
+                ->pluck('total', 'counted_events.user_id');
 
         $events->getCollection()->transform(function ($event) use ($violationCounts) {
             $event->violation_count = (int) ($violationCounts[$event->user_id] ?? 0);
             return $event;
         });
 
-        $totalViolations = DB::table('exam_security_events')->whereIn('event', self::VIOLATION_EVENTS)->count();
-        $affectedUsers = DB::table('exam_security_events')
-            ->whereIn('event', self::VIOLATION_EVENTS)
-            ->distinct('user_id')
-            ->count('user_id');
+        $totalViolations = DB::table('exam_security_events as current_events')
+            ->leftJoin('users as current_users', 'current_users.id', '=', 'current_events.user_id')
+            ->whereIn('current_events.event', self::VIOLATION_EVENTS)
+            ->where(function ($query) {
+                $query->whereNull('current_users.exam_security_violation_reset_at')
+                    ->orWhereColumn('current_events.created_at', '>', 'current_users.exam_security_violation_reset_at');
+            })
+            ->count();
+        $affectedUsers = DB::table('exam_security_events as current_events')
+            ->leftJoin('users as current_users', 'current_users.id', '=', 'current_events.user_id')
+            ->whereIn('current_events.event', self::VIOLATION_EVENTS)
+            ->where(function ($query) {
+                $query->whereNull('current_users.exam_security_violation_reset_at')
+                    ->orWhereColumn('current_events.created_at', '>', 'current_users.exam_security_violation_reset_at');
+            })
+            ->distinct('current_events.user_id')
+            ->count('current_events.user_id');
         $suspendedUsers = User::where('status', Status::USER_BAN)
             ->where('ban_reason', 'like', 'Automated exam security suspension%')
             ->count();
