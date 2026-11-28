@@ -578,13 +578,15 @@ class ExamController extends Controller {
         $attempt = $this->activeAttempt($id);
         $this->validateExamAccess($request, $attempt);
 
+        // Count only events that can directly expose exam content. Focus, blur,
+        // fullscreen and drag events are intentionally not recorded: they are
+        // exam-flow signals, not evidence of content copying.
         $violationEvents = [
-            'contextmenu', 'copy', 'cut', 'paste', 'print_attempt',
-            'shortcut_attempt', 'fullscreen_exit', 'devtools_suspected',
+            'screen_capture', 'contextmenu', 'copy', 'cut', 'paste', 'print_attempt',
         ];
-        $allowedEvents = array_merge($violationEvents, [
-            'visibility_hidden', 'window_blur', 'dragstart',
-        ]);
+        $auditEvents = ['shortcut_attempt', 'devtools_suspected'];
+        $ignoredEvents = ['visibility_hidden', 'window_blur', 'fullscreen_exit', 'dragstart'];
+        $allowedEvents = array_merge($violationEvents, $auditEvents, $ignoredEvents);
         $settings = gs();
         if (!(bool) ($settings->exam_security_enabled ?? true)) {
             return response()->json(['success' => true, 'enforced' => false]);
@@ -592,6 +594,18 @@ class ExamController extends Controller {
 
         $event = (string) $request->input('event');
         abort_unless(in_array($event, $allowedEvents, true), 422, 'Invalid security event.');
+
+        // Older cached exam pages can still send these events for a short time
+        // after deployment. Accept them without creating noisy activity rows.
+        if (in_array($event, $ignoredEvents, true)) {
+            return response()->json([
+                'success' => true,
+                'enforced' => true,
+                'logged' => false,
+                'violation_count' => 0,
+                'suspended' => false,
+            ]);
+        }
 
         $metadata = $request->input('metadata');
         if (is_array($metadata)) {
@@ -636,9 +650,9 @@ class ExamController extends Controller {
                 return;
             }
 
-            $reason = 'Automated exam security suspension: This account was suspended after '
+            $reason = 'Automated exam security suspension: Account suspended after '
                 . $violationCount
-                . ' exam-security violations. Reason: attempted use of unfair means such as screen capture, screen recording, copying, printing, or inspection.';
+                . ' content-protection violations.';
             $autoSuspended = DB::table('users')
                 ->where('id', auth()->id())
                 ->where('status', Status::USER_ACTIVE)
@@ -649,14 +663,10 @@ class ExamController extends Controller {
                 ]) > 0;
         });
 
-        if (in_array($event, ['visibility_hidden', 'window_blur', 'fullscreen_exit', 'devtools_suspected'], true)) {
-            $attempt->is_paused = Status::YES;
-            $attempt->save();
-        }
-
         return response()->json([
             'success' => true,
             'enforced' => true,
+            'logged' => true,
             'violation_count' => $violationCount,
             'suspended' => $autoSuspended,
         ]);

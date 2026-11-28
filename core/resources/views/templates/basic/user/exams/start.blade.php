@@ -191,12 +191,6 @@
                     const isFullscreen=document.fullscreenElement===examSurface;
                     if(isFullscreen){
                         hasEnteredFullscreen=true;
-                        return;
-                    }
-                    if(examSecurityEnabled&&hasEnteredFullscreen&&!submitting&&!submittedByTimer){
-                        setPaused(true,false);
-                        showSecurityOverlay('fullscreen_exit');
-                        persistSession();
                     }
                 });
                 syncFullscreenToggle();
@@ -256,9 +250,17 @@
                     if(!examSecurityEnabled||!securityOverlay)return;
                     if(securityNoticeTimer)window.clearTimeout(securityNoticeTimer);
                     securityOverlayOpen=true;
-                    if(securityOverlayText)securityOverlayText.textContent=temporary
-                        ?'This exam content is protected. Copying, printing, and screen capture are restricted.'
-                        :'Copying, printing, screen capture, and leaving the exam window are restricted. Your exam has been paused.';
+                    const securityMessages={
+                        screen_capture:'Screen capture is restricted to protect exam content.',
+                        copy:'Copying exam content is restricted.',
+                        cut:'Cutting exam content is restricted.',
+                        paste:'Pasting into the exam is restricted.',
+                        contextmenu:'Inspection and context-menu actions are restricted.',
+                        print_attempt:'Printing exam content is restricted.',
+                        shortcut_attempt:'This shortcut was blocked while protecting exam content.',
+                        devtools_suspected:'Developer tools were detected. Please keep the exam content protected.'
+                    };
+                    if(securityOverlayText)securityOverlayText.textContent=securityMessages[event]||'This exam content is protected.';
                     securityOverlay.hidden=false;
                     securityOverlay.setAttribute('aria-hidden','false');
                     requestAnimationFrame(()=>securityOverlay.classList.add('is-visible'));
@@ -822,17 +824,7 @@
                     finally{loading=false;refresh();hideActionLoader()}
                 });
                 showAnswer?.addEventListener('click',revealCurrent);
-                document.addEventListener('visibilitychange',()=>{
-                    if(document.hidden){
-                        setPaused(true,false);
-                        showSecurityOverlay('visibility_hidden');
-                        persistSession();
-                    }else{
-                        updatePauseDialog();
-                        renderClock();
-                        if(timerPaused)persistSession();
-                    }
-                });
+                document.addEventListener('visibilitychange',()=>{updatePauseDialog();renderClock();persistSession()});
                 function isExamContentTarget(target){
                     if(!examSecurityEnabled)return false;
                     const pageTarget=!target||target===document||target===document.body;
@@ -843,7 +835,7 @@
                     if(event)event.preventDefault();
                     showSecurityOverlay(eventName,{target:event?.target?.nodeName||null},temporary);
                 }
-                ['contextmenu','copy','cut','paste','selectstart','dragstart'].forEach(eventName=>{
+                ['contextmenu','copy','cut','paste'].forEach(eventName=>{
                     document.addEventListener(eventName,event=>{
                         if(isExamContentTarget(event.target))handleBlockedInteraction(eventName,event,true);
                     },true);
@@ -852,16 +844,24 @@
                     if(event.key==='Escape'&&!submitConfirmation?.hidden){hideSubmitConfirmation();return}
                     const key=String(event.key||'').toLowerCase();
                     const modifier=event.ctrlKey||event.metaKey;
-                    const blocked=key==='f12'||key==='printscreen'||key==='snapshot'
+                    const screenCaptureKey=event.code==='PrintScreen'||['printscreen','snapshot','prtsc'].includes(key);
+                    const blocked=key==='f12'||screenCaptureKey
                         ||(modifier&&['a','c','p','s','u','x'].includes(key))
                         ||(modifier&&event.shiftKey&&['i','j','c','s'].includes(key));
                     if(blocked&&isExamContentTarget(event.target)){
                         event.preventDefault();
                         event.stopPropagation();
-                        const eventName=key==='printscreen'||key==='snapshot'?'print_attempt':'shortcut_attempt';
-                        setPaused(true,false);
-                        showSecurityOverlay(eventName,{key,ctrl:event.ctrlKey,meta:event.metaKey,shift:event.shiftKey},false);
-                        persistSession();
+                        const eventName=screenCaptureKey
+                            ?'screen_capture'
+                            :(modifier&&key==='c'?'copy':modifier&&key==='x'?'cut':modifier&&key==='p'?'print_attempt':'shortcut_attempt');
+                        const contentAttempt=['screen_capture','copy','cut','print_attempt'].includes(eventName);
+                        if(contentAttempt){
+                            setPaused(true,false);
+                            showSecurityOverlay(eventName,{key,ctrl:event.ctrlKey,meta:event.metaKey,shift:event.shiftKey},false);
+                            persistSession();
+                        }else{
+                            logSecurityEvent(eventName,{key,ctrl:event.ctrlKey,meta:event.metaKey,shift:event.shiftKey});
+                        }
                     }
                 },true);
                 window.addEventListener('beforeprint',()=>{
@@ -870,18 +870,10 @@
                     persistSession();
                 });
                 window.addEventListener('blur',()=>{
-                    if(!submitting&&!submittedByTimer){
-                        setPaused(true,false);
-                        showSecurityOverlay('window_blur',{},false);
-                        persistSession();
-                    }
+                    if(!submitting&&!submittedByTimer)persistSession();
                 });
                 window.addEventListener('pagehide',()=>{
-                    if(!submitting&&!submittedByTimer){
-                        setPaused(true,false);
-                        logSecurityEvent('visibility_hidden',{reason:'pagehide'});
-                        persistSession();
-                    }
+                    if(!submitting&&!submittedByTimer)persistSession();
                 });
                 resumeFromSecurityOverlay?.addEventListener('click',async()=>{
                     hideSecurityOverlay();
@@ -893,9 +885,7 @@
                     const suspected=widthGap>320&&!document.fullscreenElement&&document.visibilityState==='visible';
                     if(suspected&&!devtoolsSuspected&&!submitting&&!submittedByTimer){
                         devtoolsSuspected=true;
-                        setPaused(true,false);
-                        showSecurityOverlay('devtools_suspected',{width_gap:widthGap},false);
-                        persistSession();
+                        logSecurityEvent('devtools_suspected',{width_gap:widthGap});
                     }else if(!suspected){
                         devtoolsSuspected=false;
                     }

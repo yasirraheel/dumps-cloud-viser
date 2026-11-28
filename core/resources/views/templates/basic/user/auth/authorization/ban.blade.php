@@ -14,10 +14,12 @@
                     <div class="mt-5 text-center">
                         <h3 class="text--danger pb-2">{{ $examSecuritySuspension ? __('Exam access suspended') : __('You are banned') }}</h3>
                         @if ($examSecuritySuspension)
-                            <p class="mb-3">@lang('Your account was suspended because our exam protection detected repeated attempts to use unfair means. Please contact the admin team if you believe this was a mistake.')</p>
+                            <p class="mb-3">{{ trim(str_replace('Automated exam security suspension:', '', (string) $user->ban_reason)) ?: __('Repeated content-protection violations were detected.') }} @lang('Please contact the admin team if you believe this was a mistake.')</p>
                         @endif
-                        <p class="fw-bold mb-1">@lang('Reason'):</p>
-                        <p>{{ $user->ban_reason }}</p>
+                        @unless ($examSecuritySuspension)
+                            <p class="fw-bold mb-1">@lang('Reason'):</p>
+                            <p>{{ $user->ban_reason }}</p>
+                        @endunless
                     </div>
                 </div>
             </div>

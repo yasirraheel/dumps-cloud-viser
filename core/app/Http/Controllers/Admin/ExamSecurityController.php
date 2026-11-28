@@ -11,14 +11,24 @@ use Illuminate\Support\Facades\DB;
 class ExamSecurityController extends Controller
 {
     public const VIOLATION_EVENTS = [
+        'screen_capture',
         'contextmenu',
         'copy',
         'cut',
         'paste',
         'print_attempt',
+    ];
+
+    public const AUDIT_EVENTS = [
         'shortcut_attempt',
-        'fullscreen_exit',
         'devtools_suspected',
+    ];
+
+    public const IGNORED_EVENTS = [
+        'visibility_hidden',
+        'window_blur',
+        'fullscreen_exit',
+        'dragstart',
     ];
 
     public function index(Request $request)
@@ -38,6 +48,7 @@ class ExamSecurityController extends Controller
                 'users.status as user_status',
                 'exams.title as exam_title',
             ])
+            ->whereIn('security_events.event', array_merge(self::VIOLATION_EVENTS, self::AUDIT_EVENTS))
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = '%' . trim($request->input('search')) . '%';
                 $query->where(function ($nested) use ($search) {
@@ -47,7 +58,7 @@ class ExamSecurityController extends Controller
                         ->orWhere('users.lastname', 'like', $search);
                 });
             })
-            ->when($request->filled('event') && in_array($request->input('event'), array_merge(self::VIOLATION_EVENTS, ['visibility_hidden', 'window_blur', 'dragstart']), true), function ($query) use ($request) {
+            ->when($request->filled('event') && in_array($request->input('event'), array_merge(self::VIOLATION_EVENTS, self::AUDIT_EVENTS, self::IGNORED_EVENTS), true), function ($query) use ($request) {
                 $query->where('security_events.event', $request->input('event'));
             })
             ->orderByDesc('security_events.id')
@@ -78,7 +89,7 @@ class ExamSecurityController extends Controller
             ->where('ban_reason', 'like', 'Automated exam security suspension%')
             ->count();
 
-        $eventOptions = array_merge(self::VIOLATION_EVENTS, ['visibility_hidden', 'window_blur', 'dragstart']);
+        $eventOptions = array_merge(self::VIOLATION_EVENTS, self::AUDIT_EVENTS);
 
         return view('admin.exams.security', compact(
             'pageTitle',

@@ -1,7 +1,7 @@
 @extends('admin.layouts.app')
 
 @section('panel')
-    <div class="row gy-4">
+    <div class="row gy-4 exam-security-page">
         <div class="col-xl-8">
             <div class="card h-100">
                 <div class="card-header">
@@ -14,15 +14,22 @@
                             <div class="list-group-item d-flex flex-wrap flex-sm-nowrap gap-3 justify-content-between align-items-center">
                                 <div>
                                     <h6 class="mb-1">@lang('Security monitoring and enforcement')</h6>
-                                    <p class="mb-0 text-muted small">@lang('Record blocked copy, print, inspection, fullscreen, and screen-capture related attempts during active exams.')</p>
+                                    <p class="mb-0 text-muted small">@lang('Monitor attempts to copy, capture, print, or inspect protected exam content.')</p>
                                 </div>
-                                <div class="flex-shrink-0">
-                                    <input type="checkbox" data-width="100%" data-size="large" data-onstyle="-success" data-offstyle="-danger" data-bs-toggle="toggle" data-height="35" data-on="@lang('Enabled')" data-off="@lang('Disabled')" name="exam_security_enabled" @checked((bool) $settings->exam_security_enabled)>
+                                <div class="security-toggle flex-shrink-0">
+                                    <input type="checkbox" id="examSecurityEnabled" name="exam_security_enabled" value="1" @checked((bool) $settings->exam_security_enabled)>
+                                    <label for="examSecurityEnabled">
+                                        <span class="security-toggle__track" aria-hidden="true"><span></span></span>
+                                        <span class="security-toggle__copy">
+                                            <strong>@lang('Protection')</strong>
+                                            <small>{{ $settings->exam_security_enabled ? __('Enabled') : __('Disabled') }}</small>
+                                        </span>
+                                    </label>
                                 </div>
                             </div>
                             <div class="list-group-item">
                                 <label class="fw-bold mb-1" for="exam_security_violation_limit">@lang('Automatic suspension threshold')</label>
-                                <p class="text-muted small mb-3">@lang('The account is suspended when counted security violations reach this number. Focus changes are logged but are not counted as violations to avoid false positives.')</p>
+                                    <p class="text-muted small mb-3">@lang('Only content-protection events count toward suspension. Focus, blur, fullscreen, and page changes are ignored.')</p>
                                 <select class="form-control" id="exam_security_violation_limit" name="exam_security_violation_limit">
                                     @foreach ([2, 4, 5, 10, 20] as $limit)
                                         <option value="{{ $limit }}" @selected((int) ($settings->exam_security_violation_limit ?? 5) === $limit)>{{ $limit }} @lang('violations')</option>
@@ -41,33 +48,18 @@
         </div>
 
         <div class="col-xl-4">
-            <div class="row gy-4">
-                <div class="col-sm-4 col-xl-12">
-                    <div class="widget-card bg--primary">
-                        <div class="widget-card__icon"><i class="las la-shield-alt"></i></div>
-                        <div class="widget-card__content">
-                            <h6 class="widget-card__title">@lang('Protection')</h6>
-                            <h3 class="widget-card__amount">{{ $settings->exam_security_enabled ? __('Enabled') : __('Disabled') }}</h3>
-                        </div>
-                    </div>
+            <div class="security-summary-grid">
+                <div class="security-summary-card">
+                    <span class="security-summary-card__icon {{ $settings->exam_security_enabled ? 'bg--success' : 'bg--secondary' }}"><i class="las la-shield-alt"></i></span>
+                    <span class="security-summary-card__content"><small>@lang('Protection status')</small><strong>{{ $settings->exam_security_enabled ? __('Enabled') : __('Disabled') }}</strong><em>@lang('Content protection')</em></span>
                 </div>
-                <div class="col-sm-4 col-xl-12">
-                    <div class="widget-card bg--warning">
-                        <div class="widget-card__icon"><i class="las la-exclamation-triangle"></i></div>
-                        <div class="widget-card__content">
-                            <h6 class="widget-card__title">@lang('Counted violations')</h6>
-                            <h3 class="widget-card__amount">{{ number_format($totalViolations) }}</h3>
-                        </div>
-                    </div>
+                <div class="security-summary-card">
+                    <span class="security-summary-card__icon bg--warning"><i class="las la-exclamation-triangle"></i></span>
+                    <span class="security-summary-card__content"><small>@lang('Counted violations')</small><strong>{{ number_format($totalViolations) }}</strong><em>@lang('Across all exam sessions')</em></span>
                 </div>
-                <div class="col-sm-4 col-xl-12">
-                    <div class="widget-card bg--danger">
-                        <div class="widget-card__icon"><i class="las la-user-slash"></i></div>
-                        <div class="widget-card__content">
-                            <h6 class="widget-card__title">@lang('Auto-suspended')</h6>
-                            <h3 class="widget-card__amount">{{ number_format($suspendedUsers) }}</h3>
-                        </div>
-                    </div>
+                <div class="security-summary-card">
+                    <span class="security-summary-card__icon bg--danger"><i class="las la-user-slash"></i></span>
+                    <span class="security-summary-card__content"><small>@lang('Auto-suspended')</small><strong>{{ number_format($suspendedUsers) }}</strong><em>@lang('Accounts reaching threshold')</em></span>
                 </div>
             </div>
         </div>
@@ -99,7 +91,41 @@
                                 @forelse ($events as $event)
                                     @php
                                         $isViolation = in_array($event->event, \App\Http\Controllers\Admin\ExamSecurityController::VIOLATION_EVENTS, true);
-                                        $eventLabel = ucwords(str_replace('_', ' ', $event->event));
+                                        $isAudit = in_array($event->event, \App\Http\Controllers\Admin\ExamSecurityController::AUDIT_EVENTS, true);
+                                        $eventLabels = [
+                                            'screen_capture' => __('Screen capture attempt'),
+                                            'contextmenu' => __('Inspection / context-menu attempt'),
+                                            'copy' => __('Copy attempt'),
+                                            'cut' => __('Cut attempt'),
+                                            'paste' => __('Paste attempt'),
+                                            'print_attempt' => __('Print attempt'),
+                                            'shortcut_attempt' => __('Shortcut blocked (audit)'),
+                                            'devtools_suspected' => __('Developer tools suspected (audit)'),
+                                            'visibility_hidden' => __('Visibility change ignored'),
+                                            'window_blur' => __('Window focus change ignored'),
+                                            'fullscreen_exit' => __('Fullscreen change ignored'),
+                                            'dragstart' => __('Drag event ignored'),
+                                        ];
+                                        $eventDetails = [
+                                            'screen_capture' => __('A screen-capture key was blocked.'),
+                                            'contextmenu' => __('An inspection or context-menu action was blocked.'),
+                                            'copy' => __('Copying protected exam content was blocked.'),
+                                            'cut' => __('Cutting protected exam content was blocked.'),
+                                            'paste' => __('Pasting into the protected exam was blocked.'),
+                                            'print_attempt' => __('Printing protected exam content was blocked.'),
+                                            'shortcut_attempt' => __('A shortcut was blocked and recorded for review only.'),
+                                            'devtools_suspected' => __('A possible developer-tools opening was recorded for review only.'),
+                                        ];
+                                        $eventLabel = $eventLabels[$event->event] ?? ucwords(str_replace('_', ' ', $event->event));
+                                        $detailText = $eventDetails[$event->event] ?? __('No content-protection violation was counted.');
+                                        $metadata = json_decode((string) $event->metadata, true);
+                                        if (is_array($metadata) && $metadata) {
+                                            $metadataText = collect($metadata)->map(function ($value, $key) {
+                                                $value = is_scalar($value) ? $value : json_encode($value, JSON_UNESCAPED_SLASHES);
+                                                return ucwords(str_replace('_', ' ', $key)) . ': ' . $value;
+                                            })->implode(' · ');
+                                            $detailText .= ' ' . $metadataText;
+                                        }
                                         $eventName = trim(($event->firstname ?? '') . ' ' . ($event->lastname ?? '')) ?: ($event->username ?? $event->email ?? 'Unknown user');
                                     @endphp
                                     <tr>
@@ -108,14 +134,17 @@
                                             <a class="small" href="{{ route('admin.users.detail', $event->user_id) }}"><span>@</span>{{ $event->username ?? 'user' }}</a>
                                         </td>
                                         <td>{{ __($event->exam_title ?? 'Exam session') }}<br><span class="small text-muted">#{{ $event->attend_exam_id }}</span></td>
-                                        <td><span class="badge {{ $isViolation ? 'badge--danger' : 'badge--dark' }}">{{ __($eventLabel) }}</span></td>
+                                        <td>
+                                            <span class="badge {{ $isViolation ? 'badge--danger' : ($isAudit ? 'badge--warning' : 'badge--dark') }}">{{ $eventLabel }}</span>
+                                            <span class="security-event-detail">{{ \Illuminate\Support\Str::limit($detailText, 150) }}</span>
+                                        </td>
                                         <td>
                                             <span class="fw-bold">{{ number_format((int) $event->violation_count) }}</span>
                                             @if ((int) $event->user_status === \App\Constants\Status::USER_BAN)
                                                 <br><span class="badge badge--danger">@lang('Suspended')</span>
                                             @endif
                                         </td>
-                                        <td><code class="small">{{ \Illuminate\Support\Str::limit($event->metadata ?: '—', 70) }}</code></td>
+                                        <td><span class="small text-muted">{{ $isViolation ? __('Counted content event') : ($isAudit ? __('Audit only') : __('Ignored')) }}</span></td>
                                         <td>{{ $event->ip_address ?: '—' }}<br><span class="small text-muted">{{ \Illuminate\Support\Str::limit($event->user_agent ?: '—', 42) }}</span></td>
                                         <td>{{ showDateTime($event->created_at) }}<br><span class="small text-muted">{{ diffForHumans($event->created_at) }}</span></td>
                                     </tr>
@@ -135,8 +164,8 @@
 @endsection
 
 @push('breadcrumb-plugins')
-    <form method="GET" class="d-flex flex-wrap gap-2">
-        <input type="search" name="search" value="{{ request('search') }}" class="form-control" placeholder="@lang('Search user')" style="min-width:180px">
+    <form method="GET" class="security-filter-toolbar">
+        <input type="search" name="search" value="{{ request('search') }}" class="form-control" placeholder="@lang('Search user')">
         <select name="event" class="form-control">
             <option value="">@lang('All events')</option>
             @foreach ($eventOptions as $eventOption)
@@ -145,4 +174,35 @@
         </select>
         <button class="btn btn--primary" type="submit"><i class="las la-search"></i> @lang('Filter')</button>
     </form>
+@endpush
+
+@push('style')
+    <style>
+        .exam-security-page .list-group-item:first-child { padding: 1.25rem; }
+        .security-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+        .security-toggle label { display: inline-flex; align-items: center; gap: .75rem; cursor: pointer; }
+        .security-toggle__track { display: inline-flex; align-items: center; width: 3.2rem; height: 1.75rem; padding: .2rem; border: 1px solid #dfe3ea; border-radius: 999px; background: #e9edf3; transition: .2s ease; }
+        .security-toggle__track span { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(7 18 81 / 20%); transition: .2s ease; }
+        .security-toggle input:checked + label .security-toggle__track { background: #28c76f; border-color: #28c76f; }
+        .security-toggle input:checked + label .security-toggle__track span { transform: translateX(1.45rem); }
+        .security-toggle__copy { display: grid; gap: .15rem; line-height: 1.15; }
+        .security-toggle__copy strong { color: #071251; font-size: .9rem; }
+        .security-toggle__copy small { color: #868e96; font-size: .75rem; }
+        .security-summary-grid { display: grid; gap: 1rem; }
+        .security-summary-card { display: flex; align-items: center; gap: 1rem; min-height: 104px; padding: 1.15rem; background: #fff; border: 1px solid rgb(7 18 81 / 8%); border-radius: .5rem; box-shadow: 0 6px 18px rgb(7 18 81 / 4%); }
+        .security-summary-card__icon { display: grid; flex: 0 0 3rem; width: 3rem; height: 3rem; place-items: center; border-radius: .65rem; font-size: 1.35rem; }
+        .security-summary-card__content { display: grid; min-width: 0; gap: .2rem; }
+        .security-summary-card__content small { color: #868e96; font-size: .8rem; }
+        .security-summary-card__content strong { color: #071251; font-size: 1.25rem; line-height: 1.1; }
+        .security-summary-card__content em { color: #9aa1b2; font-size: .72rem; font-style: normal; }
+        .security-event-detail { display: block; margin-top: .35rem; color: #868e96; font-size: .78rem; line-height: 1.35; }
+        .security-filter-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
+        .security-filter-toolbar .form-control { min-width: 11rem; height: 2.8rem; }
+        .security-filter-toolbar input.form-control { width: 13rem; }
+        .security-filter-toolbar select.form-control { width: 11rem; }
+        @media (max-width: 767px) {
+            .security-filter-toolbar, .security-filter-toolbar .form-control, .security-filter-toolbar input.form-control, .security-filter-toolbar select.form-control { width: 100%; }
+            .security-toggle { width: 100%; margin-top: .5rem; }
+        }
+    </style>
 @endpush
