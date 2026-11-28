@@ -243,7 +243,7 @@
                 let answeredIndexes=new Set((@json($answeredIndexes)||[]).map(Number));
                 let secondsRemaining=@json($sessionRemaining);
                 let timerPaused=Boolean(@json($sessionPaused))||document.hidden,loading=false,submitting=false,submittedByTimer=false;
-                let sessionSaveQueue=Promise.resolve(),dragConfirmationPending=false,hasEnteredFullscreen=false,securityOverlayOpen=false,securityNoticeTimer=null;
+                let sessionSaveQueue=Promise.resolve(),dragConfirmationPending=false,hasEnteredFullscreen=false,securityOverlayOpen=false,securityNoticeTimer=null,lastScreenCaptureShortcutAt=0;
                 const securityEventCooldowns=new Map();
                 function logSecurityEvent(event,metadata={}){
                     if(!examSecurityEnabled)return;
@@ -282,6 +282,15 @@
                     securityOverlay.classList.remove('is-visible');
                     securityOverlay.setAttribute('aria-hidden','true');
                     securityOverlay.hidden=true;
+                }
+                function isScreenCaptureKey(event){
+                    const key=String(event?.key||'').toLowerCase();
+                    return event?.code==='PrintScreen'||['printscreen','snapshot','prtsc'].includes(key);
+                }
+                function isWindowsScreenCaptureShortcut(event){
+                    const key=String(event?.key||'').toLowerCase();
+                    const osModifier=Boolean(event?.metaKey||event?.getModifierState?.('OS')||event?.getModifierState?.('Win'));
+                    return osModifier&&event?.shiftKey&&key==='s';
                 }
                 function updateWatermarkClock(){
                     const node=document.querySelector('[data-security-watermark-time]');
@@ -863,14 +872,16 @@
                     if(event.key==='Escape'&&!submitConfirmation?.hidden){hideSubmitConfirmation();return}
                     const key=String(event.key||'').toLowerCase();
                     const modifier=event.ctrlKey||event.metaKey;
-                    const screenCaptureKey=event.code==='PrintScreen'||['printscreen','snapshot','prtsc'].includes(key);
-                    const blocked=key==='f12'||screenCaptureKey
+                    const screenCaptureKey=isScreenCaptureKey(event);
+                    const windowsScreenCaptureShortcut=isWindowsScreenCaptureShortcut(event);
+                    if(screenCaptureKey||windowsScreenCaptureShortcut)lastScreenCaptureShortcutAt=Date.now();
+                    const blocked=key==='f12'||screenCaptureKey||windowsScreenCaptureShortcut
                         ||(modifier&&['a','c','p','s','u','x'].includes(key))
                         ||(modifier&&event.shiftKey&&['i','j','c','s'].includes(key));
                     if(blocked&&isExamContentTarget(event.target)){
                         event.preventDefault();
                         event.stopPropagation();
-                        const eventName=screenCaptureKey
+                        const eventName=screenCaptureKey||windowsScreenCaptureShortcut
                             ?'screen_capture'
                             :(modifier&&key==='c'?'copy':modifier&&key==='x'?'cut':modifier&&key==='p'?'print_attempt':'shortcut_attempt');
                         const contentAttempt=['screen_capture','copy','cut','print_attempt'].includes(eventName);
@@ -888,7 +899,9 @@
                 // dedicated screen-capture event still appear in that case.
                 document.addEventListener('keyup',event=>{
                     const key=String(event.key||'').toLowerCase();
-                    const screenCaptureKey=event.code==='PrintScreen'||['printscreen','snapshot','prtsc'].includes(key);
+                    const screenCaptureKey=isScreenCaptureKey(event);
+                    const windowsScreenCaptureShortcut=isWindowsScreenCaptureShortcut(event);
+                    if(screenCaptureKey||windowsScreenCaptureShortcut)lastScreenCaptureShortcutAt=Date.now();
                     if(!screenCaptureKey||!isExamContentTarget(event.target)||submitting||submittedByTimer||securityOverlayOpen)return;
                     event.preventDefault();
                     setPaused(true,false);
@@ -903,7 +916,9 @@
                 window.addEventListener('blur',()=>{
                     if(!submitting&&!submittedByTimer){
                         setPaused(true,false);
-                        showSecurityOverlay('window_blur',{},false,false);
+                        const screenCaptureShortcut=Date.now()-lastScreenCaptureShortcutAt<1500;
+                        showSecurityOverlay(screenCaptureShortcut?'screen_capture':'window_blur',screenCaptureShortcut?{source:'os_screenshot_shortcut'}:{},false,screenCaptureShortcut);
+                        lastScreenCaptureShortcutAt=0;
                         persistSession();
                     }
                 });
