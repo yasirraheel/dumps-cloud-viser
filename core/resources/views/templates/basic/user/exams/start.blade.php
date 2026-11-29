@@ -179,9 +179,40 @@
                     submitConfirmation.setAttribute('aria-hidden','true');
                     submitConfirmation.hidden=true;
                 }
+                let fallbackFullscreen=false;
+                const nativeFullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement||null;
+                const isExamFullscreen=()=>fallbackFullscreen||nativeFullscreenElement()===examSurface;
+                const requestExamFullscreen=()=>{
+                    const target=examSurface||document.documentElement;
+                    const request=target?.requestFullscreen||target?.webkitRequestFullscreen||target?.msRequestFullscreen;
+                    if(!request)throw new Error('Fullscreen is not available in this browser.');
+                    try{return request.call(target,{navigationUI:'hide'})}
+                    catch(error){return request.call(target)}
+                };
+                const exitExamFullscreen=()=>{
+                    const exit=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen;
+                    if(!exit)throw new Error('Fullscreen is not available in this browser.');
+                    return exit.call(document);
+                };
+                const enterFallbackFullscreen=()=>{
+                    fallbackFullscreen=true;
+                    examSurface?.classList.add('is-exam-fullscreen-fallback');
+                    document.documentElement.classList.add('has-exam-fullscreen-fallback');
+                    document.body.classList.add('has-exam-fullscreen-fallback');
+                    hasEnteredFullscreen=true;
+                    syncFullscreenToggle();
+                };
+                const leaveFallbackFullscreen=()=>{
+                    fallbackFullscreen=false;
+                    examSurface?.classList.remove('is-exam-fullscreen-fallback');
+                    document.documentElement.classList.remove('has-exam-fullscreen-fallback');
+                    document.body.classList.remove('has-exam-fullscreen-fallback');
+                    hasEnteredFullscreen=false;
+                    syncFullscreenToggle();
+                };
                 function syncFullscreenToggle(){
                     if(!fullscreenToggle)return;
-                    const isFullscreen=document.fullscreenElement===examSurface;
+                    const isFullscreen=isExamFullscreen();
                     const label=isFullscreen?fullscreenToggle.dataset.exitLabel:fullscreenToggle.dataset.enterLabel;
                     const labelNode=fullscreenToggle.querySelector('[data-fullscreen-label]');
                     const icon=fullscreenToggle.querySelector('[data-fullscreen-icon]');
@@ -192,18 +223,22 @@
                     fullscreenToggle.setAttribute('aria-pressed',String(isFullscreen));
                 }
                 fullscreenToggle?.addEventListener('click',async()=>{
-                    const isFullscreen=document.fullscreenElement===examSurface;
+                    const isFullscreen=isExamFullscreen();
                     showActionLoader(isFullscreen?'@lang('Leaving full screen')':'@lang('Opening full screen')','@lang('Updating your exam view.')');
                     try{
-                        if(isFullscreen)await document.exitFullscreen();
-                        else if(examSurface?.requestFullscreen)await examSurface.requestFullscreen();
-                        else throw new Error('Fullscreen is not available in this browser.');
-                    }catch(error){notify('error','@lang('Unable to open fullscreen mode in this browser.')')}
+                        if(isFullscreen){
+                            if(fallbackFullscreen)leaveFallbackFullscreen();
+                            else await exitExamFullscreen();
+                        }else{
+                            try{await requestExamFullscreen()}
+                            catch(error){enterFallbackFullscreen()}
+                        }
+                    }catch(error){notify('error','@lang('Unable to change fullscreen mode right now. Please try again.')')}
                     finally{hideActionLoader()}
                 });
-                document.addEventListener('fullscreenchange',()=>{
+                const handleFullscreenChange=()=>{
                     syncFullscreenToggle();
-                    const isFullscreen=document.fullscreenElement===examSurface;
+                    const isFullscreen=isExamFullscreen();
                     if(isFullscreen){
                         hasEnteredFullscreen=true;
                         return;
@@ -213,7 +248,9 @@
                         showSecurityOverlay('fullscreen_exit',{},false,false);
                         persistSession();
                     }
-                });
+                };
+                document.addEventListener('fullscreenchange',handleFullscreenChange);
+                document.addEventListener('webkitfullscreenchange',handleFullscreenChange);
                 syncFullscreenToggle();
                 function arrangeMobileExam(){
                     if(mobileLayoutQuery.matches){
