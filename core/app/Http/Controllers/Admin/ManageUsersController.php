@@ -120,6 +120,7 @@ class ManageUsersController extends Controller {
         $user->dial_code    = $dialCode;
         $user->country_code = $countryCode;
 
+        $assignedPlanName = null;
         if ($request->filled('plan_id') && (int) $request->input('plan_id') !== (int) $user->plan_id) {
             $plan = Plan::active()->findOrFail((int) $request->input('plan_id'));
             $monthlyExamLimit = (int) ($plan->monthly_exam ?? 0);
@@ -129,6 +130,7 @@ class ManageUsersController extends Controller {
             $user->expired_date = ($plan->is_free
                 ? now()->addYears(10)
                 : now()->addMonth())->format('Y-m-d');
+            $assignedPlanName = $plan->name;
         }
 
         $user->ev = $request->ev ? Status::VERIFIED : Status::UNVERIFIED;
@@ -137,7 +139,9 @@ class ManageUsersController extends Controller {
 
         $user->save();
 
-        $notify[] = ['success', 'User details updated successfully'];
+        $notify[] = ['success', $assignedPlanName
+            ? 'User @' . $user->username . ' was assigned the ' . $assignedPlanName . ' plan successfully.'
+            : 'User details updated successfully'];
         return back()->withNotify($notify);
     }
 
