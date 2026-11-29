@@ -125,6 +125,21 @@
                                 </div>
                             </div>
 
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="plan">@lang('Plan')</label>
+                                    <select name="plan_id" id="plan" class="form-control select2">
+                                        <option value="">@lang('Keep current plan')</option>
+                                        @foreach ($plans as $plan)
+                                            <option value="{{ $plan->id }}" @selected((int) $user->plan_id === (int) $plan->id)>
+                                                {{ __($plan->name) }}{{ $plan->is_free ? ' (' . __('Free') . ')' : '' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <small class="text-muted d-block mt-2">@lang('Changing this selection assigns the plan with its monthly exam allowance.')</small>
+                                </div>
+                            </div>
+
 
                             <div class="col-md-6 col-12">
                                 <div class="form-group">
@@ -152,52 +167,6 @@
                 </div>
             </div>
 
-            <div class="card mt-30">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">@lang('Assign Plan')</h5>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert--info mb-4">
-                        <i class="las la-info-circle"></i>
-                        @lang('Assigning a plan updates the user access, exam attempts, and expiry date immediately.')
-                    </div>
-                    <form action="{{ route('admin.users.assign.plan', $user->id) }}" method="POST">
-                        @csrf
-                        <div class="row align-items-end">
-                            <div class="col-md-5">
-                                <div class="form-group">
-                                    <label for="assignPlan">@lang('Plan')</label>
-                                    <select class="form-control select2" name="plan_id" id="assignPlan" required>
-                                        <option value="">@lang('Select a plan')</option>
-                                        @foreach ($plans as $plan)
-                                            <option value="{{ $plan->id }}" data-free="{{ $plan->is_free ? '1' : '0' }}" @selected((int) $user->plan_id === (int) $plan->id)>
-                                                {{ __($plan->name) }}{{ $plan->is_free ? ' (' . __('Free') . ')' : '' }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label for="billingCycle">@lang('Access Term')</label>
-                                    <select class="form-control" name="billing_cycle" id="billingCycle" required>
-                                        <option value="monthly">@lang('Monthly')</option>
-                                        <option value="yearly">@lang('Yearly')</option>
-                                    </select>
-                                    <small class="text-muted d-block mt-2" id="freePlanNote" hidden>
-                                        @lang('The access term is ignored for free plans; they use the standard long-term access period.')
-                                    </small>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <button type="submit" class="btn btn--primary w-100 h-45">
-                                    <i class="las la-check-circle"></i> @lang('Assign Plan')
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -258,18 +227,6 @@
             $('select[name=country]').on('change', function() {
                 mobileElement.text(`+${$('select[name=country] :selected').data('mobile_code')}`);
             });
-
-            const assignPlan = $('#assignPlan');
-            const billingCycle = $('#billingCycle');
-            const freePlanNote = $('#freePlanNote');
-
-            function syncPlanTerm() {
-                const isFree = assignPlan.find(':selected').data('free') === 1 || assignPlan.find(':selected').data('free') === '1';
-                freePlanNote.prop('hidden', !isFree);
-            }
-
-            assignPlan.on('change', syncPlanTerm);
-            syncPlanTerm();
 
         })(jQuery);
     </script>

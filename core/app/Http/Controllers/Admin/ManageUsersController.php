@@ -98,6 +98,7 @@ class ManageUsersController extends Controller {
             'email'     => 'required|email|string|max:40|unique:users,email,' . $user->id,
             'mobile'    => 'required|string|max:40',
             'country'   => 'required|in:' . $countries,
+            'plan_id'   => 'nullable|integer|exists:plans,id',
         ]);
 
         $exists = User::where('mobile', $request->mobile)->where('dial_code', $dialCode)->where('id', '!=', $user->id)->exists();
@@ -119,6 +120,17 @@ class ManageUsersController extends Controller {
         $user->dial_code    = $dialCode;
         $user->country_code = $countryCode;
 
+        if ($request->filled('plan_id') && (int) $request->input('plan_id') !== (int) $user->plan_id) {
+            $plan = Plan::active()->findOrFail((int) $request->input('plan_id'));
+            $monthlyExamLimit = (int) ($plan->monthly_exam ?? 0);
+
+            $user->plan_id = $plan->id;
+            $user->exam_limit = $monthlyExamLimit;
+            $user->expired_date = ($plan->is_free
+                ? now()->addYears(10)
+                : now()->addMonth())->format('Y-m-d');
+        }
+
         $user->ev = $request->ev ? Status::VERIFIED : Status::UNVERIFIED;
         $user->sv = $request->sv ? Status::VERIFIED : Status::UNVERIFIED;
         $user->ts = $request->ts ? Status::ENABLE : Status::DISABLE;
@@ -126,33 +138,6 @@ class ManageUsersController extends Controller {
         $user->save();
 
         $notify[] = ['success', 'User details updated successfully'];
-        return back()->withNotify($notify);
-    }
-
-    public function assignPlan(Request $request, $id) {
-        $user = User::findOrFail($id);
-
-        $request->validate([
-            'plan_id'      => 'required|integer|exists:plans,id',
-            'billing_cycle' => 'required|in:monthly,yearly',
-        ]);
-
-        $plan = Plan::active()->findOrFail((int) $request->input('plan_id'));
-        $cycle = $request->input('billing_cycle');
-        $isFree = (bool) $plan->is_free;
-        $monthlyExamLimit = (int) ($plan->monthly_exam ?? 0);
-        $yearlyExamLimit = (int) ($plan->yearly_exam ?: ($monthlyExamLimit * 12));
-
-        $user->plan_id = $plan->id;
-        $user->exam_limit = $isFree
-            ? $monthlyExamLimit
-            : ($cycle === 'yearly' ? $yearlyExamLimit : $monthlyExamLimit);
-        $user->expired_date = ($isFree
-            ? now()->addYears(10)
-            : ($cycle === 'yearly' ? now()->addYear() : now()->addMonth()))->format('Y-m-d');
-        $user->save();
-
-        $notify[] = ['success', 'Plan assigned to the user successfully.'];
         return back()->withNotify($notify);
     }
 
