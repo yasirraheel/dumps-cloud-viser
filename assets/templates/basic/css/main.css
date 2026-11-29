@@ -7042,6 +7042,12 @@ input[type=number] {
     margin-bottom: 40px;
 }
 
+@media screen and (min-width: 576px) {
+    .pricing-section .row.gy-4 {
+        row-gap: 40px;
+    }
+}
+
 .pricing-card {
     padding: 40px 32px;
     border-radius: 12px;
