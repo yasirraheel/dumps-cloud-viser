@@ -48,6 +48,9 @@
             <div class="card mt-30">
                 <div class="card-header">
                     <h5 class="card-title mb-0">@lang('Information of') {{ $user->fullname }}</h5>
+                    <small class="text-muted d-block mt-1">
+                        &#64;{{ $user->username }} · {{ $user->email }} · @lang('User ID') #{{ $user->id }}
+                    </small>
                 </div>
                 <div class="card-body">
                     <form action="{{ route('admin.users.update', [$user->id]) }}" method="POST"
@@ -131,7 +134,7 @@
                                     <select name="plan_id" id="plan" class="form-control select2">
                                         <option value="">@lang('Keep current plan')</option>
                                         @foreach ($plans as $plan)
-                                            <option value="{{ $plan->id }}" @selected((int) $user->plan_id === (int) $plan->id)>
+                                            <option value="{{ $plan->id }}" @selected((int) old('plan_id', $user->plan_id) === (int) $plan->id)>
                                                 {{ __($plan->name) }}{{ $plan->is_free ? ' (' . __('Free') . ')' : '' }}
                                             </option>
                                         @endforeach
