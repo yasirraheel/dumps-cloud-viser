@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Lib\UserNotificationSender;
 use App\Models\Deposit;
 use App\Models\NotificationLog;
+use App\Models\Plan;
 use App\Models\User;
 use App\Rules\FileTypeValidate;
 use Illuminate\Http\Request;
@@ -77,7 +78,8 @@ class ManageUsersController extends Controller {
         $activePlan   = $expiredDate == 'Not Available' ? 'No active plan found' : $user?->plan?->name;
         $totalDeposit = Deposit::where('user_id', $user->id)->successful()->sum('amount');
         $countries    = json_decode(file_get_contents(resource_path('views/partials/country.json')));
-        return view('admin.users.detail', compact('pageTitle', 'user', 'expiredDate', 'activePlan', 'totalDeposit', 'countries'));
+        $plans        = Plan::active()->orderByDesc('is_free')->orderBy('monthly_price')->orderBy('id')->get();
+        return view('admin.users.detail', compact('pageTitle', 'user', 'expiredDate', 'activePlan', 'totalDeposit', 'countries', 'plans'));
     }
 
     public function update(Request $request, $id) {
@@ -124,6 +126,33 @@ class ManageUsersController extends Controller {
         $user->save();
 
         $notify[] = ['success', 'User details updated successfully'];
+        return back()->withNotify($notify);
+    }
+
+    public function assignPlan(Request $request, $id) {
+        $user = User::findOrFail($id);
+
+        $request->validate([
+            'plan_id'      => 'required|integer|exists:plans,id',
+            'billing_cycle' => 'required|in:monthly,yearly',
+        ]);
+
+        $plan = Plan::active()->findOrFail((int) $request->input('plan_id'));
+        $cycle = $request->input('billing_cycle');
+        $isFree = (bool) $plan->is_free;
+        $monthlyExamLimit = (int) ($plan->monthly_exam ?? 0);
+        $yearlyExamLimit = (int) ($plan->yearly_exam ?: ($monthlyExamLimit * 12));
+
+        $user->plan_id = $plan->id;
+        $user->exam_limit = $isFree
+            ? $monthlyExamLimit
+            : ($cycle === 'yearly' ? $yearlyExamLimit : $monthlyExamLimit);
+        $user->expired_date = ($isFree
+            ? now()->addYears(10)
+            : ($cycle === 'yearly' ? now()->addYear() : now()->addMonth()))->format('Y-m-d');
+        $user->save();
+
+        $notify[] = ['success', 'Plan assigned to the user successfully.'];
         return back()->withNotify($notify);
     }
 

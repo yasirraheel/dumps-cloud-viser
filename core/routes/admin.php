@@ -64,6 +64,7 @@ Route::middleware('admin')->group(function () {
 
         Route::get('detail/{id}', 'detail')->name('detail');
         Route::post('update/{id}', 'update')->name('update');
+        Route::post('assign-plan/{id}', 'assignPlan')->name('assign.plan');
         Route::get('send-notification/{id}', 'showNotificationSingleForm')->name('notification.single');
         Route::post('send-notification/{id}', 'sendNotificationSingle')->name('notification.single');
         Route::get('login/{id}', 'login')->name('login');
