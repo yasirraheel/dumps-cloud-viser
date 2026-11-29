@@ -36,6 +36,48 @@
                                     @endforeach
                                 </select>
                             </div>
+                            <div class="list-group-item">
+                                <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-2">
+                                    <div>
+                                        <h6 class="mb-1">@lang('Exam watermark')</h6>
+                                        <p class="text-muted small mb-0">@lang('Show up to three configurable identity lines across protected exam screens.')</p>
+                                    </div>
+                                    <div class="security-toggle flex-shrink-0">
+                                        <input type="checkbox" id="watermarkEnabled" name="watermark_enabled" value="1" @checked($watermarkSettings['enabled'])>
+                                        <label for="watermarkEnabled">
+                                            <span class="security-toggle__track" aria-hidden="true"><span></span></span>
+                                            <span class="security-toggle__copy">
+                                                <strong>@lang('Watermark')</strong>
+                                                <small>{{ $watermarkSettings['enabled'] ? __('Enabled') : __('Disabled') }}</small>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="row g-3">
+                                    @foreach (range(0, 2) as $lineIndex)
+                                        <div class="col-12">
+                                            <label class="fw-bold mb-1" for="watermarkLine{{ $lineIndex + 1 }}">@lang('Watermark line :number', ['number' => $lineIndex + 1])</label>
+                                            <input class="form-control" type="text" id="watermarkLine{{ $lineIndex + 1 }}" name="watermark_line_{{ $lineIndex + 1 }}" value="{{ old('watermark_line_' . ($lineIndex + 1), $watermarkSettings['lines'][$lineIndex] ?? '') }}" maxlength="180">
+                                        </div>
+                                    @endforeach
+                                    <div class="col-md-6">
+                                        <label class="fw-bold mb-1" for="watermarkOpacity">@lang('Visibility')</label>
+                                        <div class="input-group">
+                                            <input class="form-control" type="number" id="watermarkOpacity" name="watermark_opacity" min="5" max="40" value="{{ old('watermark_opacity', $watermarkSettings['opacity']) }}" required>
+                                            <span class="input-group-text">%</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="fw-bold mb-1" for="watermarkDensity">@lang('Density')</label>
+                                        <select class="form-control" id="watermarkDensity" name="watermark_density">
+                                            @foreach (range(1, 8) as $density)
+                                                <option value="{{ $density }}" @selected((int) old('watermark_density', $watermarkSettings['density']) === $density)>{{ $density }} @lang('rows')</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <p class="text-muted small mb-0 mt-3">@lang('Available placeholders: {site_name}, {user_id}, {username}, {email}, {session_id}, and {exam_title}.')</p>
+                            </div>
                         </div>
                     </div>
                     <div class="card-footer">

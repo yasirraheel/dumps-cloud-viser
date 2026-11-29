@@ -10443,6 +10443,16 @@ html:has(.exam-take-page) {
     outline-offset: 2px;
 }
 
+.exam-settings-note {
+    display: block;
+    line-height: 1.55;
+    margin-top: 12px;
+}
+
+.exam-settings-note--simulation {
+    margin-top: 14px;
+}
+
 /* Exam protection: deterrence overlays and a persistent, theme-aware watermark. */
 .exam-take-page {
     -webkit-user-select: none;
@@ -10460,24 +10470,24 @@ html:has(.exam-take-page) {
 .exam-take-page .exam-security-watermark {
     align-items: center;
     display: grid;
-    gap: clamp(42px, 7vw, 120px);
-    grid-template-columns: repeat(3, max-content);
+    gap: clamp(28px, 4vw, 72px) clamp(34px, 6vw, 100px);
+    grid-template-columns: repeat(var(--watermark-columns, 3), max-content);
     inset: 0;
     justify-content: center;
     overflow: hidden;
     pointer-events: none;
     position: fixed;
-    transform: rotate(-19deg) scale(1.35);
+    transform: rotate(-19deg) scale(1.12);
     user-select: none;
     z-index: 10030;
 }
 
 .exam-security-watermark span {
     color: hsl(var(--base));
-    font-size: clamp(12px, 1.05vw, 17px);
+    font-size: clamp(10px, .82vw, 14px);
     font-weight: 700;
     letter-spacing: .04em;
-    opacity: .12;
+    opacity: var(--watermark-opacity, .2);
     text-transform: none;
     white-space: nowrap;
 }

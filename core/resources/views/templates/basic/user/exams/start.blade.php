@@ -9,7 +9,20 @@
         $securityUser = auth()->user();
         $securityUserName = trim(collect([$securityUser?->firstname, $securityUser?->lastname])->filter()->implode(' '));
         $securityIdentity = $securityUserName ?: ($securityUser?->username ?: ($securityUser?->email ?: 'Exam user'));
-        $securityWatermarkLabel = trim($securityIdentity . ' · ' . ($securityUser?->email ?: ''));
+        $securityWatermarkValues = [
+            'site_name' => gs('site_name'),
+            'user_id' => $securityUser?->id,
+            'username' => $securityUser?->username ?: $securityIdentity,
+            'email' => $securityUser?->email,
+            'session_id' => $attendExam->id,
+            'exam_title' => __($exam->title),
+        ];
+        $securityWatermarkLines = collect($securityWatermarkSettings['lines'] ?? [])
+            ->map(fn ($line) => \App\Support\ExamWatermarkSettings::render($line, $securityWatermarkValues))
+            ->filter()
+            ->values();
+        $securityWatermarkDensity = (int) ($securityWatermarkSettings['density'] ?? 4);
+        $securityWatermarkOpacity = ((int) ($securityWatermarkSettings['opacity'] ?? 20)) / 100;
     @endphp
     <section class="exam-section exam-take-page exam-flow my-60">
         <div class="container">
@@ -34,11 +47,13 @@
                     </div>
                 </header>
 
-                @if ($examSecurityEnabled)
-                    <div class="exam-security-watermark" id="examSecurityWatermark" aria-hidden="true">
-                        <span>{{ $securityWatermarkLabel }}</span>
-                        <span>Exam session #{{ $attendExam->id }}</span>
-                        <span data-security-watermark-time></span>
+                @if ($examSecurityEnabled && ($securityWatermarkSettings['enabled'] ?? true) && $securityWatermarkLines->isNotEmpty())
+                    <div class="exam-security-watermark" id="examSecurityWatermark" aria-hidden="true" style="--watermark-columns: {{ $securityWatermarkLines->count() }}; --watermark-opacity: {{ $securityWatermarkOpacity }};">
+                        @for ($watermarkRow = 0; $watermarkRow < $securityWatermarkDensity; $watermarkRow++)
+                            @foreach ($securityWatermarkLines as $watermarkLine)
+                                <span>{{ $watermarkLine }}</span>
+                            @endforeach
+                        @endfor
                     </div>
                 @endif
 
@@ -235,7 +250,6 @@
                 const examAccessExpires=@json($examAccessTokenExpires);
                 const examSecurityEnabled=Boolean(@json($examSecurityEnabled));
                 const examAccessHeaders=(extra={})=>({'X-Exam-Access':examAccessToken,'X-Exam-Access-Expires':String(examAccessExpires),...extra});
-                const inlineFeedback=@json((bool) ($settings['inline_feedback'] ?? false));
                 let current=Number(@json($sessionIndex))||0;
                 let reviewed=new Set((@json($sessionFlagged)||[]).map(Number));
                 let revealed=new Set((@json($sessionRevealed)||[]).map(Number));
@@ -293,10 +307,6 @@
                     const key=String(event?.key||'').toLowerCase();
                     const osModifier=Boolean(event?.metaKey||event?.getModifierState?.('OS')||event?.getModifierState?.('Win'));
                     return osModifier&&event?.shiftKey&&key==='s';
-                }
-                function updateWatermarkClock(){
-                    const node=document.querySelector('[data-security-watermark-time]');
-                    if(node)node.textContent=new Date().toLocaleString();
                 }
                 const step=()=>container?.querySelector('.exam-step');
                 function hasAnswer(node=step()){
@@ -811,17 +821,12 @@
                     });
                     bindImageViewers(node);bindDrag();refresh();
                 }
-                async function loadQuestion(index,commitBeforeMove=false,actionTitle='@lang('Loading question')'){
+                async function loadQuestion(index,actionTitle='@lang('Loading question')'){
                     if(loading||index<0||index>=totalQuestions)return;
                     if(index!==current)attemptedIndexes.add(current);
                     loading=true;container.classList.add('is-loading');refresh();showActionLoader(actionTitle,'@lang('Your exam is being saved and the question is loading.')');
                     try{
-                        if(commitBeforeMove&&inlineFeedback&&hasAnswer()&&!revealed.has(current)){
-                            const committedOk=await revealCurrent(true);
-                            if(!committedOk)return;
-                        }else{
-                            await persistSession();
-                        }
+                        await persistSession();
                         // Keep the loader visible until the returned score has
                         // been painted before replacing the question content.
                         await waitForScorePaint();
@@ -835,8 +840,8 @@
                     }catch(error){notify('error','@lang('Unable to load this question. Please try again.')')}
                     finally{loading=false;container.classList.remove('is-loading');refresh();hideActionLoader()}
                 }
-                next.addEventListener('click',()=>{if(current>=totalQuestions-1){refresh();return}const canContinue=requiredActionComplete();loadQuestion(current+1,canContinue,canContinue?'@lang('Loading next question')':'@lang('Skipping question')')});
-                prev.addEventListener('click',()=>loadQuestion(current-1,false,'@lang('Loading previous question')'));
+                next.addEventListener('click',()=>{if(current>=totalQuestions-1){refresh();return}const canContinue=requiredActionComplete();loadQuestion(current+1,canContinue?'@lang('Loading next question')':'@lang('Skipping question')')});
+                prev.addEventListener('click',()=>loadQuestion(current-1,'@lang('Loading previous question')'));
                 mobileQuestionNavToggle?.addEventListener('click',()=>{
                     const isOpen=mobileQuestionNavDrawer?.hidden??true;
                     if(mobileQuestionNavDrawer)mobileQuestionNavDrawer.hidden=!isOpen;
@@ -845,7 +850,7 @@
                 nav.forEach(button=>button.addEventListener('click',()=>{
                     if(mobileQuestionNavDrawer)mobileQuestionNavDrawer.hidden=true;
                     mobileQuestionNavToggle?.setAttribute('aria-expanded','false');
-                    loadQuestion(Number(button.dataset.goTo),false,'@lang('Opening question')');
+                    loadQuestion(Number(button.dataset.goTo),'@lang('Opening question')');
                 }));
                 review.addEventListener('click',async()=>{
                     if(loading||submitting)return;
@@ -969,7 +974,7 @@
                 confirmSubmitButton?.addEventListener('click',submitExam);
                 form?.addEventListener('submit',async event=>{if(submittedByTimer){attemptedIndexes.add(current);showActionLoader('@lang('Submitting exam')','@lang('Your answers are being submitted.')');return}event.preventDefault();if(submitting)return;showSubmitConfirmation()});
                 function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%30===0&&!step()?.querySelector('.drag-question'))persistSession()}
-                bindCurrent();renderClock();updatePauseDialog();updateWatermarkClock();setInterval(updateWatermarkClock,30000);if(timerPaused)persistSession();if(secondsRemaining!==null&&secondsRemaining!==undefined){tick();setInterval(tick,1000)}
+                bindCurrent();renderClock();updatePauseDialog();if(timerPaused)persistSession();if(secondsRemaining!==null&&secondsRemaining!==undefined){tick();setInterval(tick,1000)}
                 if(revealed.has(current))revealCurrent();
             })();
         </script>

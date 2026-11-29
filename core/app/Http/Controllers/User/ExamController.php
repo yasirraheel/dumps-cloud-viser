@@ -10,6 +10,8 @@ use App\Models\ExamAnswer;
 use App\Models\GetCertificateUser;
 use App\Models\Question;
 use App\Support\ExamScoreCalculator;
+use App\Support\ExamSimulationSettings;
+use App\Support\ExamWatermarkSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -53,10 +55,11 @@ class ExamController extends Controller {
         $pageTitle = 'Exam Settings';
         $examSettings = array_merge($this->defaultExamSettings(), (array) ($user->exam_preferences ?? []));
         $simulationAllowed = $user->plan?->allowsSimulation() ?? false;
+        $simulationSettings = ExamSimulationSettings::current();
         if (!$simulationAllowed && ($examSettings['mode'] ?? 'study') === 'simulation') {
             $examSettings['mode'] = 'study';
         }
-        return view('Template::user.exams.configure', compact('pageTitle', 'exam', 'questionCount', 'availableQuestionCount', 'examSettings', 'simulationAllowed'));
+        return view('Template::user.exams.configure', compact('pageTitle', 'exam', 'questionCount', 'availableQuestionCount', 'examSettings', 'simulationAllowed', 'simulationSettings'));
     }
 
     public function resume($id) {
@@ -80,7 +83,9 @@ class ExamController extends Controller {
     private function renderAttempt(Exam $exam, AttendExam $attendExam, string $pageTitle) {
         $user = auth()->user();
         [$examAccessToken, $examAccessTokenExpires] = $this->examAccessCredentials($attendExam);
-        $examSecurityEnabled = (bool) (gs()->exam_security_enabled ?? true);
+        $generalSettings = gs();
+        $examSecurityEnabled = (bool) ($generalSettings->exam_security_enabled ?? true);
+        $securityWatermarkSettings = ExamWatermarkSettings::current();
         $availableQuestionCount = count($this->orderedQuestionIds($exam));
         $allQuestionIds = $this->attemptQuestionIds($exam, $attendExam);
         // Keep older in-progress attempts resumable with their original admin duration.
@@ -152,7 +157,7 @@ class ExamController extends Controller {
             'pageTitle', 'exam', 'attendExam', 'question', 'questionCount', 'savedAnswer', 'savedDragData',
             'sessionIndex', 'sessionRemaining', 'sessionPaused', 'sessionFlagged', 'sessionRevealed', 'sessionAttempted', 'answeredIndexes',
             'sessionCommitted', 'sessionIncorrect', 'settings', 'showAnswers', 'showLiveScore', 'timerLabel', 'liveScore', 'dragFeedback', 'availableQuestionCount',
-            'examAccessToken', 'examAccessTokenExpires', 'examSecurityEnabled'
+            'examAccessToken', 'examAccessTokenExpires', 'examSecurityEnabled', 'securityWatermarkSettings'
         ));
     }
 
@@ -235,7 +240,6 @@ class ExamController extends Controller {
             'randomize_options' => 'nullable|boolean',
             'show_score_live' => 'nullable|boolean',
             'include_show_answer' => 'nullable|boolean',
-            'inline_feedback' => 'nullable|boolean',
             'timer' => 'required|in:not_timed,ccna_120,90_mins,60_mins,30s_per_q,60s_per_q,90s_per_q',
         ]);
 
@@ -250,20 +254,26 @@ class ExamController extends Controller {
             'randomize_options' => $request->boolean('randomize_options'),
             'show_score_live' => $request->boolean('show_score_live'),
             'include_show_answer' => $request->boolean('include_show_answer'),
-            'inline_feedback' => $request->boolean('inline_feedback'),
             'timer' => $validated['timer'],
         ];
         if ($settings['mode'] === 'simulation') {
-            $simulationPercent = random_int(70, 80);
+            $simulationSettings = ExamSimulationSettings::current();
+            $simulationPercent = random_int($simulationSettings['question_min'], $simulationSettings['question_max']);
             $simulationCount = $exam->isAggregate()
-                ? random_int(70, 80)
+                ? random_int($simulationSettings['question_min'], $simulationSettings['question_max'])
                 : max(1, (int) round(count($allQuestionIds) * ($simulationPercent / 100)));
 
-            $settings['question_order'] = 'random';
-            $settings['timer'] = '90_mins';
-            $settings['include_show_answer'] = false;
-            $settings['inline_feedback'] = false;
-            $settings['show_score_live'] = true;
+            $settings['question_order'] = $simulationSettings['force_random_questions'] ? 'random' : $validated['question_order'];
+            $settings['randomize_options'] = $simulationSettings['allow_randomize_options']
+                ? $request->boolean('randomize_options')
+                : false;
+            $settings['timer'] = $simulationSettings['timer'];
+            $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
+                ? $request->boolean('include_show_answer')
+                : false;
+            $settings['show_score_live'] = $simulationSettings['allow_live_score']
+                ? $request->boolean('show_score_live')
+                : false;
             $settings['simulation_percent'] = $simulationPercent;
             $settings['simulation_count'] = min($simulationCount, count($allQuestionIds));
             $orderedIds = collect($allQuestionIds)->shuffle()->take($settings['simulation_count'])->values()->all();
@@ -1236,7 +1246,6 @@ class ExamController extends Controller {
             'randomize_options' => false,
             'show_score_live' => true,
             'include_show_answer' => true,
-            'inline_feedback' => true,
             'timer' => 'not_timed',
         ];
     }

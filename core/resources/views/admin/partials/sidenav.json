@@ -90,6 +90,17 @@
                 "title": "Security Monitor",
                 "route_name": "admin.exams.security.index",
                 "menu_active": "admin.exams.security.*"
+            },
+            {
+                "keyword": [
+                    "Simulation Settings",
+                    "Simulation Mode",
+                    "Practice Simulation",
+                    "Exam Configuration"
+                ],
+                "title": "Simulation Settings",
+                "route_name": "admin.exams.simulation.index",
+                "menu_active": "admin.exams.simulation.*"
             }
         ]
     },

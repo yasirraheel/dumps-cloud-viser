@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Constants\Status;
 use App\Http\Controllers\Controller;
 use App\Support\ExamScoreCalculator;
+use App\Support\ExamSimulationSettings;
 use App\Models\AttendExam;
 use App\Models\Exam;
 use App\Models\ExamAnswer;
@@ -49,7 +50,6 @@ class ExamAttemptController extends Controller
             'randomize_options' => 'nullable|boolean',
             'show_score_live' => 'nullable|boolean',
             'include_show_answer' => 'nullable|boolean',
-            'inline_feedback' => 'nullable|boolean',
             'timer' => 'required|in:not_timed,ccna_120,90_mins,60_mins,30s_per_q,60s_per_q,90s_per_q',
         ]);
         if ($validator->fails()) {
@@ -62,7 +62,6 @@ class ExamAttemptController extends Controller
             'randomize_options' => $request->boolean('randomize_options'),
             'show_score_live' => $request->boolean('show_score_live'),
             'include_show_answer' => $request->boolean('include_show_answer'),
-            'inline_feedback' => $request->boolean('inline_feedback'),
             'timer' => $request->input('timer'),
         ];
 
@@ -71,16 +70,23 @@ class ExamAttemptController extends Controller
                 return $this->fail('Simulation mode is not included in your current plan.', 422);
             }
 
-            $simulationPercent = random_int(70, 80);
+            $simulationSettings = ExamSimulationSettings::current();
+            $simulationPercent = random_int($simulationSettings['question_min'], $simulationSettings['question_max']);
             $simulationCount = $exam->isAggregate()
-                ? random_int(70, 80)
+                ? random_int($simulationSettings['question_min'], $simulationSettings['question_max'])
                 : max(1, (int) round(count($allQuestionIds) * ($simulationPercent / 100)));
 
-            $settings['question_order'] = 'random';
-            $settings['timer'] = '90_mins';
-            $settings['include_show_answer'] = false;
-            $settings['inline_feedback'] = false;
-            $settings['show_score_live'] = true;
+            $settings['question_order'] = $simulationSettings['force_random_questions'] ? 'random' : $request->input('question_order');
+            $settings['randomize_options'] = $simulationSettings['allow_randomize_options']
+                ? $request->boolean('randomize_options')
+                : false;
+            $settings['timer'] = $simulationSettings['timer'];
+            $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
+                ? $request->boolean('include_show_answer')
+                : false;
+            $settings['show_score_live'] = $simulationSettings['allow_live_score']
+                ? $request->boolean('show_score_live')
+                : false;
             $settings['simulation_percent'] = $simulationPercent;
             $settings['simulation_count'] = min($simulationCount, count($allQuestionIds));
             $orderedIds = collect($allQuestionIds)->shuffle()->take($settings['simulation_count'])->values()->all();

@@ -139,7 +139,6 @@ class AuthController extends Controller
             'randomize_options' => 'nullable|boolean',
             'show_score_live' => 'nullable|boolean',
             'include_show_answer' => 'nullable|boolean',
-            'inline_feedback' => 'nullable|boolean',
             'timer' => 'required|in:not_timed,ccna_120,90_mins,60_mins,30s_per_q,60s_per_q,90s_per_q',
         ]);
 
@@ -154,7 +153,6 @@ class AuthController extends Controller
             'randomize_options' => $request->boolean('randomize_options'),
             'show_score_live' => $request->boolean('show_score_live'),
             'include_show_answer' => $request->boolean('include_show_answer'),
-            'inline_feedback' => $request->boolean('inline_feedback'),
             'timer' => $request->input('timer'),
         ];
         $user->save();

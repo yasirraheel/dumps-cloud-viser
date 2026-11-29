@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Constants\Status;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\ExamWatermarkSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,7 @@ class ExamSecurityController extends Controller
     {
         $pageTitle = 'Exam Security Monitor';
         $settings = gs();
+        $watermarkSettings = ExamWatermarkSettings::current();
         $events = DB::table('exam_security_events as security_events')
             ->leftJoin('users', 'users.id', '=', 'security_events.user_id')
             ->leftJoin('attend_exams', 'attend_exams.id', '=', 'security_events.attend_exam_id')
@@ -115,7 +117,8 @@ class ExamSecurityController extends Controller
             'totalViolations',
             'affectedUsers',
             'suspendedUsers',
-            'eventOptions'
+            'eventOptions',
+            'watermarkSettings'
         ));
     }
 
@@ -123,11 +126,26 @@ class ExamSecurityController extends Controller
     {
         $request->validate([
             'exam_security_violation_limit' => 'required|integer|min:2|max:100',
+            'watermark_line_1' => 'nullable|string|max:180',
+            'watermark_line_2' => 'nullable|string|max:180',
+            'watermark_line_3' => 'nullable|string|max:180',
+            'watermark_opacity' => 'required|integer|min:5|max:40',
+            'watermark_density' => 'required|integer|min:1|max:8',
         ]);
 
         $settings = gs();
         $settings->exam_security_enabled = $request->boolean('exam_security_enabled');
         $settings->exam_security_violation_limit = (int) $request->input('exam_security_violation_limit');
+        $settings->exam_watermark_settings = ExamWatermarkSettings::normalize([
+            'enabled' => $request->boolean('watermark_enabled'),
+            'lines' => [
+                $request->input('watermark_line_1'),
+                $request->input('watermark_line_2'),
+                $request->input('watermark_line_3'),
+            ],
+            'opacity' => (int) $request->input('watermark_opacity'),
+            'density' => (int) $request->input('watermark_density'),
+        ]);
         $settings->save();
 
         $notify[] = ['success', 'Exam security settings updated successfully.'];

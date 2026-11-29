@@ -8,9 +8,9 @@
             'randomize_options' => false,
             'show_score_live' => true,
             'include_show_answer' => true,
-            'inline_feedback' => true,
             'timer' => 'not_timed',
         ], $examSettings ?? []);
+        $simulationSettings = \App\Support\ExamSimulationSettings::normalize($simulationSettings ?? []);
         $timerLabels = [
             'not_timed' => __('No timer'),
             'ccna_120' => __('120 minutes'),
@@ -57,7 +57,7 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <small class="text--white" id="simulationNote" @if ($examSettings['mode'] !== 'simulation') hidden @endif>@lang('Simulation selects 70% to 80% random questions from this bank. The All Questions bank selects 70 to 80 questions from the complete pool and uses a 90 minute timer.')</small>
+                                    <small class="text--white exam-settings-note exam-settings-note--simulation" id="simulationNote" @if ($examSettings['mode'] !== 'simulation') hidden @endif>{{ __('Simulation selects :min% to :max% random questions from this bank. The All Questions bank selects :min to :max questions from the complete pool.', ['min' => $simulationSettings['question_min'], 'max' => $simulationSettings['question_max']]) }}</small>
                                 </div>
 
                                 <div class="mb-4">
@@ -81,7 +81,7 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <small class="text--white">@lang('Fixed timers are distributed across the full bank and scaled to the questions allowed by your plan.')</small>
+                                    <small class="text--white exam-settings-note">@lang('The configured simulation timer is distributed across the full bank and scaled to the questions allowed by your plan.')</small>
                                 </div>
 
                                 <div class="mb-3">
@@ -99,7 +99,6 @@
                                         <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="randomize_options" value="1" id="randomizeOptions" @checked($examSettings['randomize_options'])><label class="form-check-label" for="randomizeOptions">@lang('Randomize answer options')</label></div></div>
                                         <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="show_score_live" value="1" id="showLiveScore" @checked($examSettings['show_score_live'])><label class="form-check-label" for="showLiveScore">@lang('Show live score and percentage')</label></div></div>
                                         <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="include_show_answer" value="1" id="includeShowAnswer" @checked($examSettings['include_show_answer'])><label class="form-check-label" for="includeShowAnswer">@lang('Include Show Answer button')</label></div></div>
-                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="inline_feedback" value="1" id="inlineFeedback" @checked($examSettings['inline_feedback'])><label class="form-check-label" for="inlineFeedback">@lang('Show feedback after each question')</label></div></div>
                                     </div>
                                 </div>
                             </div>
@@ -128,17 +127,19 @@
             const timerMenu = document.getElementById('examTimerMenu');
             const randomizeQuestions = document.getElementById('randomizeQuestions');
             const questionOrder = document.getElementById('questionOrder');
+            const randomizeOptions = document.getElementById('randomizeOptions');
             const showLiveScore = document.getElementById('showLiveScore');
             const includeShowAnswer = document.getElementById('includeShowAnswer');
-            const inlineFeedback = document.getElementById('inlineFeedback');
             const simulationNote = document.getElementById('simulationNote');
+            const simulationSettings = @json($simulationSettings);
+            const timerLabels = @json($timerLabels);
             const studyDefaults = {
                 timer: timerValue?.value,
                 timerLabel: timerLabel?.textContent,
                 randomizeQuestions: randomizeQuestions?.checked,
+                randomizeOptions: randomizeOptions?.checked,
                 showLiveScore: showLiveScore?.checked,
                 includeShowAnswer: includeShowAnswer?.checked,
-                inlineFeedback: inlineFeedback?.checked,
             };
 
             const applyMode = (mode) => {
@@ -161,29 +162,29 @@
                 }
 
                 if (simulation) {
-                    timerValue.value = '90_mins';
-                    timerLabel.textContent = '@lang('90 minutes')';
-                    randomizeQuestions.checked = true;
-                    questionOrder.value = 'random';
-                    showLiveScore.checked = true;
-                    includeShowAnswer.checked = false;
-                    inlineFeedback.checked = false;
-                    randomizeQuestions.disabled = true;
-                    showLiveScore.disabled = true;
-                    includeShowAnswer.disabled = true;
-                    inlineFeedback.disabled = true;
+                    timerValue.value = simulationSettings.timer;
+                    timerLabel.textContent = timerLabels[simulationSettings.timer] || timerLabel.textContent;
+                    randomizeQuestions.checked = simulationSettings.force_random_questions ? true : randomizeQuestions.checked;
+                    questionOrder.value = simulationSettings.force_random_questions ? 'random' : (randomizeQuestions.checked ? 'random' : 'original');
+                    randomizeOptions.checked = simulationSettings.allow_randomize_options ? randomizeOptions.checked : false;
+                    showLiveScore.checked = simulationSettings.allow_live_score ? showLiveScore.checked : false;
+                    includeShowAnswer.checked = simulationSettings.allow_show_answer ? includeShowAnswer.checked : false;
+                    randomizeQuestions.disabled = simulationSettings.force_random_questions;
+                    randomizeOptions.disabled = !simulationSettings.allow_randomize_options;
+                    showLiveScore.disabled = !simulationSettings.allow_live_score;
+                    includeShowAnswer.disabled = !simulationSettings.allow_show_answer;
                 } else {
                     timerValue.value = studyDefaults.timer;
                     timerLabel.textContent = studyDefaults.timerLabel;
                     randomizeQuestions.checked = studyDefaults.randomizeQuestions;
                     questionOrder.value = randomizeQuestions.checked ? 'random' : 'original';
+                    randomizeOptions.checked = studyDefaults.randomizeOptions;
                     showLiveScore.checked = studyDefaults.showLiveScore;
                     includeShowAnswer.checked = studyDefaults.includeShowAnswer;
-                    inlineFeedback.checked = studyDefaults.inlineFeedback;
                     randomizeQuestions.disabled = false;
+                    randomizeOptions.disabled = false;
                     showLiveScore.disabled = false;
                     includeShowAnswer.disabled = false;
-                    inlineFeedback.disabled = false;
                 }
             };
 

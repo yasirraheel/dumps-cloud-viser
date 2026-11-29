@@ -107,6 +107,11 @@ Route::middleware('admin')->group(function () {
         Route::post('settings', 'updateSettings')->name('settings');
     });
 
+    Route::controller('ExamSimulationController')->name('exams.simulation.')->prefix('exams/simulation')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('settings', 'updateSettings')->name('settings');
+    });
+
     Route::controller('PlanController')->name('plan.')->prefix('plan')->group(function () {
         Route::get('index', 'index')->name('index');
         Route::get('add/{id?}', 'add')->name('add');

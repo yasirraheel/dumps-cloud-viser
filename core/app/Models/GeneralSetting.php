@@ -15,6 +15,8 @@ class GeneralSetting extends Model
         'config_progress'=>'object',
         'exam_security_enabled' => 'boolean',
         'exam_security_violation_limit' => 'integer',
+        'exam_simulation_settings' => 'array',
+        'exam_watermark_settings' => 'array',
     ];
 
     protected $hidden = ['email_template','mail_config','sms_config','system_info'];
