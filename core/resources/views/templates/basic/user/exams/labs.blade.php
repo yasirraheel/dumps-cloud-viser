@@ -691,6 +691,12 @@
                 });
 
                 renderSolutions();
+                if (document.fullscreenElement === rootEl) {
+                    rootEl.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                    const rect = rootEl.getBoundingClientRect();
+                    window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - 80), behavior: 'smooth' });
+                }
             }
 
             taskListEl.addEventListener('click', e => {

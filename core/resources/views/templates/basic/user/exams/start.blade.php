@@ -468,11 +468,16 @@
                     return sessionSaveRequest;
                 }
                 function keepQuestionInView(){
-                    const rect=container.getBoundingClientRect();
+                    if(document.fullscreenElement===examSurface&&examSurface){
+                        examSurface.scrollTo({top:0,behavior:'smooth'});
+                        return;
+                    }
+                    const targetEl=examSurface||container;
+                    const rect=targetEl.getBoundingClientRect();
                     const headerHeight=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h'))||70;
-                    const topOffset=mobileLayoutQuery.matches?Math.max(100,headerHeight+14):115;
-                    const bottomOffset=mobileLayoutQuery.matches?(mobileToolbar?.offsetHeight||180)+12:90;
-                    if(rect.top<topOffset||rect.top>window.innerHeight-bottomOffset){window.scrollTo({top:window.scrollY+rect.top-topOffset,behavior:'smooth'})}
+                    const topOffset=mobileLayoutQuery.matches?Math.max(80,headerHeight+10):Math.max(20,headerHeight+12);
+                    const targetTop=Math.max(0,window.scrollY+rect.top-topOffset);
+                    window.scrollTo({top:targetTop,behavior:'smooth'});
                 }
                 function refresh(keepView=false){
                     nav.forEach((button,index)=>{const incorrect=incorrectIndexes.has(index);button.classList.toggle('is-current',index===current);button.classList.toggle('is-answered',answeredIndexes.has(index)&&!incorrect);button.classList.toggle('is-review',reviewed.has(index));button.classList.toggle('is-incorrect',incorrect);button.disabled=loading});
