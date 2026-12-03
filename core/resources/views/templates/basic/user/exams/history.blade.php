@@ -195,7 +195,12 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="100%" class="text-center">{{ __($emptyMessage) }}</td>
+                                <td colspan="100%" class="text-center py-4">
+                                    <p class="mb-3">{{ __($emptyMessage) }}</p>
+                                    <a href="{{ route('exams') }}" class="btn btn--base btn--sm d-inline-flex align-items-center gap-2">
+                                        <i class="las la-play-circle" aria-hidden="true"></i> @lang('Start an Exam')
+                                    </a>
+                                </td>
                             </tr>
                         @endforelse
                     </tbody>

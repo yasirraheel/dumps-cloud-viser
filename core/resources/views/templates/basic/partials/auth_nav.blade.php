@@ -1,5 +1,16 @@
+@php
+    $authUser = auth()->user();
+    $highestPlanPrice = (float) (\App\Models\Plan::active()->max('monthly_price') ?? 0);
+    $hasActiveHighestPlan = $authUser
+        && $authUser->plan_id
+        && (!$authUser->expired_date || $authUser->expired_date >= now()->format('Y-m-d'))
+        && $authUser->plan
+        && (float) $authUser->plan->monthly_price >= $highestPlanPrice
+        && $highestPlanPrice > 0;
+@endphp
  <div class="header-auth">
-     <div class="header-auth-item">
+     @if (!$hasActiveHighestPlan)
+    <div class="header-auth-item">
          <a href="{{ route('pricing') }}" class="btn btn--sm btn--base">
              <span class="icon">
                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -11,6 +22,7 @@
              @lang('Upgrade')
          </a>
      </div>
+    @endif
      <div class="header-auth-item">
          <div class="header-auth-item-wrapper">
              <div class="header-auth-dropdown">

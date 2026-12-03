@@ -31,7 +31,18 @@ class CheckStatus
                             'user'=>$user
                         ],
                     ]);
-                }else{
+                } elseif ($request->expectsJson() || $request->ajax()) {
+                    $suspended = !$user->status;
+                    $msg = $suspended
+                        ? ($user->ban_reason ? 'Your account has been suspended: ' . $user->ban_reason : 'Your account has been suspended due to exam security violations.')
+                        : 'Account verification is required to continue.';
+                    return response()->json([
+                        'success' => false,
+                        'account_suspended' => $suspended,
+                        'message' => $msg,
+                        'redirect_url' => route('user.authorization'),
+                    ], 403);
+                } else {
                     return to_route('user.authorization');
                 }
             }

@@ -40,6 +40,7 @@
                             'title' => __($exam->title),
                             'allowed' => $allowedQuestions,
                             'available' => $availableQuestions,
+                            'is_labs' => $exam->isLabs(),
                         ];
                     })->values();
                 @endphp
@@ -86,7 +87,7 @@
                                             @foreach ($bankDetails as $bank)
                                                 <li>
                                                     <span>{{ $bank['title'] }}</span>
-                                                    <small>{{ $bank['allowed'] }}/{{ $bank['available'] }} @lang('questions')</small>
+                                                    <small>{{ $bank['allowed'] }}/{{ $bank['available'] }} @lang(!empty($bank['is_labs']) ? 'labs' : 'questions')</small>
                                                 </li>
                                             @endforeach
                                         </ul>

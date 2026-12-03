@@ -6,6 +6,7 @@ use App\Constants\Status;
 use App\Http\Controllers\Controller;
 use App\Models\AttendExam;
 use App\Models\Exam;
+use App\Models\Lab;
 use App\Models\ExamAnswer;
 use App\Models\GetCertificateUser;
 use App\Models\Question;
@@ -20,6 +21,9 @@ use Illuminate\Support\Collection;
 class ExamController extends Controller {
     public function start($slug) {
         $exam = Exam::active()->running()->where('slug', $slug)->firstOrFail();
+        if ($exam->isLabs()) {
+            return $this->startLabsExam($exam);
+        }
         $allQuestionIds = $this->orderedQuestionIds($exam);
         abort_if(count($allQuestionIds) < 1, 404, 'This exam has no active questions.');
         $availableQuestionCount = count($allQuestionIds);
@@ -81,6 +85,9 @@ class ExamController extends Controller {
     }
 
     private function renderAttempt(Exam $exam, AttendExam $attendExam, string $pageTitle) {
+        if ($exam->isLabs()) {
+            return $this->renderLabsAttempt($exam, $attendExam, $pageTitle);
+        }
         $user = auth()->user();
         [$examAccessToken, $examAccessTokenExpires] = $this->examAccessCredentials($attendExam);
         $generalSettings = gs();
@@ -211,6 +218,9 @@ class ExamController extends Controller {
 
     public function begin(Request $request, $slug) {
         $exam = Exam::active()->running()->where('slug', $slug)->firstOrFail();
+        if ($exam->isLabs()) {
+            return $this->startLabsExam($exam);
+        }
         $allQuestionIds = $this->orderedQuestionIds($exam);
         abort_if(!$allQuestionIds, 404, 'This exam has no active questions.');
         $availableQuestionCount = count($allQuestionIds);
@@ -1679,4 +1689,94 @@ class ExamController extends Controller {
             ->header('Content-Disposition', 'attachment; filename="certificate.pdf"');
     }
 
+
+    private function startLabsExam(Exam $exam)
+    {
+        $user = auth()->user();
+
+        if (!$user->plan_id) {
+            $notify[] = ['error', 'You do not have any active subscription plan.'];
+            return back()->withNotify($notify);
+        }
+
+        if (!$user->plan?->allowsExam($exam)) {
+            $notify[] = ['error', 'Your current plan does not include this exam bank.'];
+            return to_route('pricing')->withNotify($notify);
+        }
+
+        if ($user->expired_date < now()->format('Y-m-d')) {
+            $notify[] = ['error', 'Your subscription plan has expired. Please renew to continue using the service.'];
+            return back()->withNotify($notify);
+        }
+
+        $labs = Lab::query()->orderBy('lab_number')->orderBy('id')->get();
+        abort_if($labs->isEmpty(), 404, 'No labs are currently available.');
+
+        $attendExam = AttendExam::where('user_id', $user->id)
+            ->where('exam_id', $exam->id)
+            ->where('is_submit', Status::NO)
+            ->latest('id')
+            ->first();
+
+        if (!$attendExam) {
+            if ($user->exam_limit <= 0) {
+                $notify[] = ['error', 'You do not have enough credit to perform this action.'];
+                return back()->withNotify($notify);
+            }
+
+            $totalLabs = $labs->count();
+            $allowedLabCount = $user->plan->questionLimitForExam($exam) ?? $totalLabs;
+            $allowedLabCount = max(1, min($totalLabs, (int) $allowedLabCount));
+
+            $attendExam = new AttendExam();
+            $attendExam->user_id = $user->id;
+            $attendExam->exam_id = $exam->id;
+            $attendExam->total_mark = $allowedLabCount;
+            $attendExam->is_submit = Status::NO;
+            $attendExam->start_time = now();
+            $attendExam->current_question_index = 0;
+            $attendExam->exam_settings = [
+                'mode' => 'study',
+                'timer' => 'not_timed',
+                'include_show_answer' => true,
+            ];
+            $attendExam->save();
+
+            $user->exam_limit = max(0, (int) $user->exam_limit - 1);
+            $user->save();
+        }
+
+        return $this->renderLabsAttempt($exam, $attendExam, $exam->title);
+    }
+
+    private function renderLabsAttempt(Exam $exam, AttendExam $attendExam, string $pageTitle)
+    {
+        $user = auth()->user();
+        $labs = Lab::query()->orderBy('lab_number')->orderBy('id')->get();
+        abort_if($labs->isEmpty(), 404, 'No labs are currently available.');
+
+        $totalLabs = $labs->count();
+        $allowedLabCount = $user->plan?->questionLimitForExam($exam) ?? $totalLabs;
+        $allowedLabCount = max(1, min($totalLabs, (int) $allowedLabCount));
+
+        [$examAccessToken, $examAccessTokenExpires] = $this->examAccessCredentials($attendExam);
+        $generalSettings = gs();
+        $examSecurityEnabled = (bool) ($generalSettings->exam_security_enabled ?? true);
+        $securityWatermarkSettings = \App\Support\ExamWatermarkSettings::current();
+        $showAnswers = (bool) ($exam->show_answers ?? true);
+
+        return view('Template::user.exams.labs', compact(
+            'pageTitle',
+            'exam',
+            'attendExam',
+            'examAccessToken',
+            'examAccessTokenExpires',
+            'labs',
+            'totalLabs',
+            'allowedLabCount',
+            'examSecurityEnabled',
+            'securityWatermarkSettings',
+            'showAnswers'
+        ));
+    }
 }

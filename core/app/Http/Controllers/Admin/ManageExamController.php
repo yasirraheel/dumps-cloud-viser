@@ -147,6 +147,9 @@ class ManageExamController extends Controller {
 
     public function questions($id) {
         $exam      = Exam::findOrFail($id);
+        if ($exam->isLabs()) {
+            return to_route('admin.exams.labs.index');
+        }
         $pageTitle = "All Questions";
         $questions = Question::where('exam_id', $exam->id)->searchable('title')->with(['options', 'result'])->orderBy('sort_order')->orderBy('id')->paginate(getPaginate());
         return view('admin.exams.questions', compact('exam', 'questions', 'pageTitle'));

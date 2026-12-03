@@ -31,6 +31,11 @@ class Exam extends Model {
         return $this->exam_type === 'category_all';
     }
 
+    public function isLabs(): bool
+    {
+        return $this->exam_type === 'labs';
+    }
+
     public function sourceExamIds(): array
     {
         if (!$this->isAggregate()) {
@@ -40,7 +45,7 @@ class Exam extends Model {
         return static::query()
             ->where('category_id', $this->category_id)
             ->where('id', '!=', $this->id)
-            ->where('exam_type', '!=', 'category_all')
+            ->whereNotIn('exam_type', ['category_all', 'labs'])
             ->where('status', Status::ENABLE)
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -51,6 +56,10 @@ class Exam extends Model {
 
     public function activeQuestionCount(): int
     {
+        if ($this->isLabs()) {
+            return Lab::query()->count();
+        }
+
         return Question::query()
             ->whereIn('exam_id', $this->sourceExamIds())
             ->active()
@@ -66,7 +75,7 @@ class Exam extends Model {
 
         $sourceExams = static::query()
             ->where('category_id', $categoryId)
-            ->where('exam_type', '!=', 'category_all')
+            ->whereNotIn('exam_type', ['category_all', 'labs'])
             ->where('status', Status::ENABLE)
             ->orderBy('sort_order')
             ->orderBy('id')

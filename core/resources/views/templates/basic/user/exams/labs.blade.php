@@ -1,0 +1,929 @@
+@extends('Template::layouts.frontend')
+
+@section('content')
+    @php
+        $securityUser = auth()->user();
+        $securityUserName = trim(collect([$securityUser?->firstname, $securityUser?->lastname])->filter()->implode(' '));
+        $securityIdentity = $securityUserName ?: ($securityUser?->username ?: ($securityUser?->email ?: 'Exam user'));
+        $securityWatermarkValues = [
+            'site_name' => gs('site_name'),
+            'user_id' => $securityUser?->id,
+            'username' => $securityUser?->username ?: $securityIdentity,
+            'email' => $securityUser?->email,
+            'session_id' => 'Labs',
+            'exam_title' => __($exam->title),
+        ];
+        $securityWatermarkLines = collect($securityWatermarkSettings['lines'] ?? [])
+            ->map(fn ($line) => \App\Support\ExamWatermarkSettings::render($line, $securityWatermarkValues))
+            ->filter()
+            ->values();
+        if ($securityWatermarkLines->isEmpty()) {
+            $securityWatermarkLines = collect(array_filter([
+                $securityWatermarkValues['email'] ?: $securityWatermarkValues['username'],
+                $securityWatermarkValues['exam_title'],
+            ]))->values();
+        }
+        $securityWatermarkDensity = (int) ($securityWatermarkSettings['density'] ?? 4);
+        $securityWatermarkOpacity = ((int) ($securityWatermarkSettings['opacity'] ?? 20)) / 100;
+
+        $labsPayload = $labs->values()->map(function ($lab, $idx) use ($allowedLabCount) {
+            return [
+                'index' => $idx,
+                'id' => $lab->id,
+                'lab_number' => (int) $lab->lab_number,
+                'title' => (string) $lab->title,
+                'item_label' => (string) ($lab->item_label ?: 'Complete the tasks below'),
+                'topology_image' => (string) ($lab->topology_image ?? ''),
+                'tasks' => is_array($lab->tasks) ? $lab->tasks : [],
+                'locked' => ($idx + 1) > $allowedLabCount,
+            ];
+        })->all();
+    @endphp
+
+    <section class="exam-section exam-take-page exam-flow my-60" id="labSimulatorRoot">
+        <div class="container">
+            <header class="exam-flow-header">
+                <div class="exam-flow-heading">
+                    <span class="exam-kicker">{{ __($exam->category?->name ?? 'Exam') }}</span>
+                    <h2>{{ __($exam->title) }}</h2>
+                </div>
+                <div class="exam-flow-tools">
+                    <span class="exam-live-score" id="labCounterBadge">
+                        <strong>Lab <span id="labCurrentNum">1</span>/{{ $totalLabs }}</strong>
+                        <small>{{ $allowedLabCount }}/{{ $totalLabs }} @lang('Unlocked')</small>
+                    </span>
+                    <button type="button" class="btn btn--sm btn-outline--info" id="labScratchToggle">
+                        <i class="las la-terminal" aria-hidden="true"></i>
+                        <span>@lang('CLI & Notes')</span>
+                    </button>
+                    <button type="button" class="btn btn--dark btn--sm exam-fullscreen-toggle" id="examFullscreenToggle"
+                        data-enter-label="@lang('Full screen')" data-exit-label="@lang('Exit full screen')"
+                        aria-label="@lang('Enter full screen')" title="@lang('Full screen')" aria-pressed="false">
+                        <i class="las la-expand" data-fullscreen-icon aria-hidden="true"></i>
+                        <span class="exam-fullscreen-label" data-fullscreen-label>@lang('Full screen')</span>
+                    </button>
+                </div>
+            </header>
+
+            @if (($securityWatermarkSettings['enabled'] ?? true) && $securityWatermarkLines->isNotEmpty())
+                <div class="exam-security-watermark" id="examSecurityWatermark" aria-hidden="true"
+                    style="--watermark-columns: {{ $securityWatermarkLines->count() }}; --watermark-opacity: {{ $securityWatermarkOpacity }};">
+                    @for ($watermarkRow = 0; $watermarkRow < $securityWatermarkDensity; $watermarkRow++)
+                        @foreach ($securityWatermarkLines as $watermarkLine)
+                            <span>{{ $watermarkLine }}</span>
+                        @endforeach
+                    @endfor
+                </div>
+            @endif
+
+            <div class="exam-security-overlay" id="examSecurityOverlay" hidden aria-hidden="true">
+                <div class="exam-security-overlay__backdrop"></div>
+                <section class="exam-security-overlay__card" role="alertdialog" aria-modal="true"
+                    aria-labelledby="examSecurityTitle" aria-describedby="examSecurityText">
+                    <span class="exam-security-overlay__icon" aria-hidden="true"><i class="las la-shield-alt"></i></span>
+                    <h2 id="examSecurityTitle">@lang('Exam screen protected')</h2>
+                    <p id="examSecurityText">@lang('Copying, printing, screen capture, and leaving the exam window are restricted.')</p>
+                    <button type="button" class="btn btn--base" id="resumeFromSecurityOverlay">@lang('Return to lab')</button>
+                </section>
+            </div>
+
+            <div class="exam-flow-layout">
+                <main class="exam-flow-main">
+                    <div id="examQuestionContainer">
+                        <div class="exam-question-card">
+                            <div class="lab-split-grid">
+                                {{-- Left: Tasks + Topology --}}
+                                <div class="lab-split-left">
+                                    <div class="lab-pane-box lab-pane-tasks">
+                                        <div class="lab-pane-head">
+                                            <span>@lang('Tasks')</span>
+                                            <div class="lab-topo-controls" id="taskZoomControls">
+                                                <button type="button" id="taskZoomOut" title="Zoom Out">&minus;</button>
+                                                <span id="taskZoomLabel">100%</span>
+                                                <button type="button" id="taskZoomIn" title="Zoom In">+</button>
+                                                <button type="button" id="taskZoomReset" title="Reset Zoom"><i class="las la-undo"></i></button>
+                                                <button type="button" id="taskBlurBtn" title="Blur/Show"><i class="las la-eye"></i></button>
+                                            </div>
+                                        </div>
+                                        <div class="lab-task-list" id="labTaskList"></div>
+                                    </div>
+                                    <div class="lab-pane-box lab-pane-topo">
+                                        <div class="lab-pane-head">
+                                            <span>@lang('Lab') #<b id="labTopoNumber">1</b> &middot; @lang('Topology')</span>
+                                            <div class="lab-topo-controls">
+                                                <button type="button" id="topoZoomOut" title="Zoom Out">&minus;</button>
+                                                <span id="topoZoomLabel">100%</span>
+                                                <button type="button" id="topoZoomIn" title="Zoom In">+</button>
+                                                <button type="button" id="topoZoomReset" title="Reset Zoom"><i class="las la-undo"></i></button>
+                                                <button type="button" id="topoBlurBtn" title="Blur/Show"><i class="las la-eye"></i></button>
+                                            </div>
+                                        </div>
+                                        <div class="lab-topo-stage" id="labTopoStage">
+                                            <img id="labTopoImg" src="" alt="Lab topology" loading="lazy">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Right: Solution --}}
+                                <div class="lab-split-right">
+                                    <div class="lab-pane-box lab-pane-solution">
+                                        <div class="lab-pane-head">
+                                            <span>@lang('Solution') (<b id="labRevealedCount">0/1</b>)</span>
+                                            <button type="button" class="btn btn--dark btn--sm" id="labSolutionsBlurBtn" title="@lang('Blur/Show solutions')">
+                                                <i class="las la-eye" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                        <div class="lab-solution-scroll" id="labSolutionScroll"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="exam-flow-footer">
+                        <button type="button" class="btn btn--dark" id="labPrevBtn">
+                            <i class="las la-arrow-left" aria-hidden="true"></i>
+                            <span>@lang('Previous')</span>
+                        </button>
+                        <div class="exam-flow-center-actions">
+                            @if ($showAnswers)
+                                <button type="button" class="btn btn--sm btn-outline--info" id="labToggleAllSolutions">
+                                    <i class="las la-lightbulb" aria-hidden="true"></i>
+                                    <span id="labToggleAllSolutionsLabel">@lang('Show Answer')</span>
+                                </button>
+                            @endif
+                            <button type="button" class="btn btn--sm btn-outline--warning" id="labMarkReview">
+                                <i class="las la-flag" aria-hidden="true"></i>
+                                <span>@lang('Mark for Review')</span>
+                            </button>
+                        </div>
+                        <div class="exam-flow-navigation">
+                            <button type="button" class="btn btn--base" id="labNextBtn">@lang('Next')</button>
+                            <a href="{{ route('exams') }}" class="btn btn--dark d-none" id="labExitBtn">@lang('Finish')</a>
+                        </div>
+                    </div>
+                </main>
+
+                <aside class="exam-flow-sidebar" id="examQuestionSidebar">
+                    <div class="exam-question-nav">
+                        <div class="exam-question-nav-title">@lang('Labs')</div>
+                        <div class="exam-question-nav-grid" id="labNavGrid">
+                            @foreach ($labs as $idx => $lab)
+                                @php $isLocked = ($idx + 1) > $allowedLabCount; @endphp
+                                @if ($isLocked)
+                                    <button type="button" class="question-nav-item is-locked" data-lab-locked="{{ $idx }}"
+                                        title="@lang('Upgrade your plan to unlock this lab')">
+                                        <i class="las la-lock" aria-hidden="true"></i>
+                                        <span>{{ $lab->lab_number ?: ($idx + 1) }}</span>
+                                    </button>
+                                @else
+                                    <button type="button" class="question-nav-item {{ $idx === 0 ? 'is-current' : '' }}"
+                                        data-lab-go="{{ $idx }}">
+                                        {{ $lab->lab_number ?: ($idx + 1) }}
+                                    </button>
+                                @endif
+                            @endforeach
+                        </div>
+                        <div class="exam-nav-legend">
+                            <span class="legend-dot answered"></span> @lang('Viewed')
+                            <span class="legend-dot review"></span> @lang('Review')
+                            <span class="legend-lock"><i class="las la-lock" aria-hidden="true"></i> @lang('Locked')</span>
+                        </div>
+                        @if ($allowedLabCount < $totalLabs)
+                            <div class="mt-3">
+                                <a href="{{ route('pricing') }}" class="btn btn--base btn--sm w-100">
+                                    <i class="las la-crown" aria-hidden="true"></i> @lang('Unlock All :count Labs', ['count' => $totalLabs])
+                                </a>
+                            </div>
+                        @endif
+                    </div>
+                </aside>
+            </div>
+        </div>
+
+        {{-- CLI & Notes Modal (Dark Theme) --}}
+        <div class="lab-modal-backdrop d-none" id="labScratchBackdrop">
+            <div class="lab-modal-dialog" role="dialog" aria-modal="true" aria-label="@lang('CLI and Notes Workspace')">
+                <div class="lab-modal-header">
+                    <div>
+                        <span class="exam-kicker">@lang('Workspace')</span>
+                        <h5 class="mb-0">@lang('Cisco IOS CLI & Lab Notes')</h5>
+                    </div>
+                    <button type="button" class="btn btn--dark btn--sm" id="labScratchClose" aria-label="@lang('Close')">
+                        <i class="las la-times" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="lab-scratch-tabs">
+                    <button type="button" class="btn btn--sm btn--base" data-scratch-tab="cli">
+                        <i class="las la-terminal" aria-hidden="true"></i> @lang('CLI Simulator')
+                    </button>
+                    <button type="button" class="btn btn--sm btn--dark" data-scratch-tab="notes">
+                        <i class="las la-sticky-note" aria-hidden="true"></i> @lang('Lab Notes')
+                    </button>
+                </div>
+                <div class="lab-scratch-body">
+                    <div id="labCliPane">
+                        <div class="lab-cli-output" id="labCliOutput"></div>
+                        <div class="lab-cli-input-row">
+                            <span class="lab-cli-prompt" id="labCliPrompt">Router&gt;</span>
+                            <input type="text" class="lab-cli-input" id="labCliInput" autocomplete="off"
+                                placeholder="@lang('Type Cisco IOS command (help, enable, conf t, show run, clear)...')">
+                        </div>
+                    </div>
+                    <div id="labNotesPane" class="d-none">
+                        <textarea class="form--control lab-notes-textarea" id="labNotesTextarea" rows="10"
+                            placeholder="@lang('Write your configuration notes or verification commands for this lab...')"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+@endsection
+
+@push('style')
+    <style>
+        .lab-split-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 48%) minmax(0, 52%);
+            gap: 12px;
+            align-items: stretch;
+        }
+        @media (max-width: 991px) {
+            .lab-split-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .lab-split-left,
+        .lab-split-right {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 0;
+        }
+        .lab-pane-box {
+            border-radius: 10px;
+            border: 1px solid hsl(var(--white) / 0.12);
+            background: hsl(var(--black, 0 0% 5%) / 0.28);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+        }
+        .lab-pane-tasks {
+            flex: 0 1 auto;
+        }
+        .lab-pane-topo {
+            flex: 1;
+            min-height: 240px;
+        }
+        .lab-pane-solution {
+            height: 100%;
+            min-height: 550px;
+            max-height: 620px;
+        }
+        .exam-take-page:fullscreen .lab-pane-solution {
+            max-height: calc(100dvh - 230px);
+        }
+        .lab-pane-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid hsl(var(--white) / 0.1);
+            font-size: 0.85rem;
+        }
+        .lab-pane-head > span {
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: hsl(var(--base));
+            font-size: 0.78rem;
+        }
+        .lab-topo-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .lab-topo-controls button {
+            min-width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            border: 1px solid hsl(var(--white) / 0.18);
+            background: hsl(var(--white) / 0.06);
+            color: hsl(var(--white));
+            cursor: pointer;
+            font-weight: 700;
+        }
+        .lab-topo-stage {
+            flex: 1;
+            min-height: 200px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: hsl(var(--black, 0 0% 4%) / 0.35);
+            user-select: none;
+        }
+        .lab-topo-stage.is-zoomed { cursor: grab; }
+        .lab-topo-stage.is-dragging { cursor: grabbing; }
+        .lab-topo-stage img {
+            max-width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            transition: transform 0.12s ease, filter 0.2s ease;
+        }
+        .is-blurred,
+        .solutions-are-blurred img {
+            filter: blur(14px);
+        }
+        .lab-task-statement {
+            font-size: 0.88rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            margin-bottom: 6px;
+        }
+        .lab-task-stage {
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: hsl(var(--black, 0 0% 4%) / 0.35);
+            user-select: none;
+        }
+        .lab-task-stage.is-zoomed { cursor: grab; }
+        .lab-task-stage.is-dragging { cursor: grabbing; }
+        .lab-task-stage img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            transition: transform 0.12s ease, filter 0.2s ease;
+        }
+        .lab-solution-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .lab-solution-empty {
+            min-height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.65;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        .lab-solution-card {
+            border-radius: 8px;
+            border: 1px solid hsl(var(--base) / 0.3);
+            background: hsl(var(--black, 0 0% 6%) / 0.45);
+            padding: 10px 12px;
+            margin-bottom: 10px;
+        }
+        .lab-solution-card h6 {
+            color: hsl(var(--base));
+            margin: 0;
+        }
+        .lab-solution-command {
+            margin: 0 0 8px;
+            padding: 10px;
+            border-radius: 6px;
+            background: hsl(var(--black, 0 0% 4%));
+            color: hsl(var(--white));
+            border: 1px solid hsl(var(--white) / 0.12);
+            font-family: monospace;
+            font-size: 0.82rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            overflow-x: auto;
+        }
+        .lab-solution-slice {
+            width: 100%;
+            overflow: hidden;
+            border-radius: 6px;
+            border: 1px solid hsl(var(--white) / 0.14);
+        }
+        .lab-solution-slice img { display: block; height: auto; }
+        .lab-solution-strip { display: flex; flex-direction: column; gap: 8px; }
+        .lab-solution-strip img {
+            max-width: 100%;
+            border-radius: 6px;
+            border: 1px solid hsl(var(--white) / 0.14);
+        }
+        /* Dark-theme CLI/Notes Modal */
+        .lab-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 1060;
+            background: hsl(var(--black, 0 0% 4%) / 0.78);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .lab-modal-dialog {
+            width: min(740px, 100%);
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            border-radius: 14px;
+            border: 1px solid hsl(var(--base) / 0.4);
+            background: hsl(var(--black, 220 20% 8%));
+            color: hsl(var(--white));
+            padding: 18px;
+            box-shadow: 0 24px 60px hsl(var(--black, 0 0% 0%) / 0.7);
+            overflow-y: auto;
+        }
+        .lab-modal-dialog h5 { color: hsl(var(--white)); }
+        .lab-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid hsl(var(--white) / 0.12);
+        }
+        .lab-scratch-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+        .lab-scratch-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+        .lab-cli-output {
+            height: 280px;
+            overflow-y: auto;
+            padding: 12px;
+            border-radius: 8px 8px 0 0;
+            background: hsl(var(--black, 0 0% 4%));
+            color: hsl(var(--white));
+            border: 1px solid hsl(var(--white) / 0.14);
+            border-bottom: 0;
+            font-family: monospace;
+            font-size: 0.86rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+        .lab-cli-input-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            border-radius: 0 0 8px 8px;
+            background: hsl(var(--black, 0 0% 4%));
+            border: 1px solid hsl(var(--white) / 0.14);
+            border-top-color: hsl(var(--base) / 0.35);
+            color: hsl(var(--base));
+            font-family: monospace;
+        }
+        .lab-cli-input {
+            flex: 1;
+            background: transparent;
+            border: 0;
+            color: hsl(var(--white));
+            font-family: monospace;
+            outline: none;
+        }
+        .lab-notes-textarea {
+            width: 100%;
+            min-height: 300px;
+            background: hsl(var(--white) / 0.05) !important;
+            color: hsl(var(--white)) !important;
+            border: 1px solid hsl(var(--white) / 0.18) !important;
+            resize: vertical;
+        }
+    </style>
+@endpush
+
+@push('script')
+    <script>
+        (function () {
+            const labs = @json($labsPayload);
+            const showAnswersAllowed = @json($showAnswers);
+            const examSecurityEnabled = Boolean(@json($examSecurityEnabled));
+            const securityEventUrl = '{{ route('user.exam.security.event', $attendExam->id, false) }}';
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+            const examAccessToken = @json($examAccessToken);
+            const examAccessExpires = @json($examAccessTokenExpires);
+            const securityCooldowns = new Map();
+            function logSecurityEvent(event, metadata = {}) {
+                if (!examSecurityEnabled || !securityEventUrl) return;
+                const now = Date.now(), last = securityCooldowns.get(event) || 0;
+                if (now - last < 1500) return;
+                securityCooldowns.set(event, now);
+                fetch(securityEventUrl, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-Exam-Access': examAccessToken,
+                        'X-Exam-Access-Expires': String(examAccessExpires)
+                    },
+                    body: JSON.stringify({ event, metadata })
+                }).then(async r => { const d = await r.json().catch(() => ({})); if (d?.suspended || d?.account_suspended || (r.status === 403 && d?.redirect_url)) { if (typeof notify === 'function') notify('error', d?.message || '@lang('Your account has been suspended.')'); window.setTimeout(() => { window.location.href = d?.redirect_url || '{{ route('user.authorization') }}'; }, 900); } }).catch(() => null);
+            }
+            const rootEl = document.getElementById('labSimulatorRoot');
+            const currentNumEl = document.getElementById('labCurrentNum');
+            const topoNumEl = document.getElementById('labTopoNumber');
+            const taskListEl = document.getElementById('labTaskList');
+            const taskZoomLabel = document.getElementById('taskZoomLabel');
+            const taskZoomControls = document.getElementById('taskZoomControls');
+            const topoStage = document.getElementById('labTopoStage');
+            const topoImg = document.getElementById('labTopoImg');
+            const topoZoomLabel = document.getElementById('topoZoomLabel');
+            const solScrollEl = document.getElementById('labSolutionScroll');
+            const revealedCountEl = document.getElementById('labRevealedCount');
+            const prevBtn = document.getElementById('labPrevBtn');
+            const nextBtn = document.getElementById('labNextBtn');
+            const exitBtn = document.getElementById('labExitBtn');
+            const toggleAllBtn = document.getElementById('labToggleAllSolutions');
+            const toggleAllLabel = document.getElementById('labToggleAllSolutionsLabel');
+            const markReviewBtn = document.getElementById('labMarkReview');
+            const solBlurBtn = document.getElementById('labSolutionsBlurBtn');
+            const fullscreenBtn = document.getElementById('examFullscreenToggle');
+            const navGrid = document.getElementById('labNavGrid');
+            const securityOverlay = document.getElementById('examSecurityOverlay');
+            const securityOverlayText = document.getElementById('examSecurityText');
+            const resumeFromSecurityOverlay = document.getElementById('resumeFromSecurityOverlay');
+
+            let currentIndex = 0;
+            const viewedSet = new Set([0]);
+            const reviewSet = new Set();
+            const revealedByLab = {};
+            let topoZoom = 1, topoPanX = 0, topoPanY = 0, topoDragging = false, topoStartX = 0, topoStartY = 0;
+            let taskZoom = 1, taskPanX = 0, taskPanY = 0, taskDragging = false, taskStartX = 0, taskStartY = 0, taskBlurred = false;
+            let solutionsBlurred = false;
+            let hasEnteredFullscreen = false, securityNoticeTimer = null, lastScreenCaptureAt = 0;
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+            }
+
+            function getImages(item, pluralKey, singleKey) {
+                const arr = Array.isArray(item?.[pluralKey]) ? item[pluralKey].filter(Boolean) : [];
+                return arr.length > 0 ? arr : (item?.[singleKey] ? [item[singleKey]] : []);
+            }
+
+            function applyTopoTransform() {
+                topoImg.style.transform = `translate(${topoPanX}px, ${topoPanY}px) scale(${topoZoom})`;
+                topoStage.classList.toggle('is-zoomed', topoZoom > 1);
+                topoZoomLabel.textContent = `${Math.round(topoZoom * 100)}%`;
+            }
+
+            function applyTaskTransform() {
+                taskZoomLabel.textContent = `${Math.round(taskZoom * 100)}%`;
+                taskListEl.querySelectorAll('.lab-task-stage').forEach(stage => {
+                    stage.classList.toggle('is-zoomed', taskZoom > 1);
+                    const img = stage.querySelector('img');
+                    if (img) {
+                        img.style.transform = `translate(${taskPanX}px, ${taskPanY}px) scale(${taskZoom})`;
+                        img.classList.toggle('is-blurred', taskBlurred);
+                    }
+                });
+            }
+
+            function renderSolutions() {
+                const lab = labs[currentIndex];
+                const tasks = Array.isArray(lab?.tasks) ? lab.tasks : [];
+                const revSet = revealedByLab[currentIndex] || new Set();
+                revealedCountEl.textContent = `${revSet.size}/${tasks.length}`;
+
+                if (toggleAllLabel) {
+                    toggleAllLabel.textContent = (tasks.length > 0 && revSet.size >= tasks.length)
+                        ? '@lang("Hide Answer")' : '@lang("Show Answer")';
+                }
+
+                if (!showAnswersAllowed) {
+                    solScrollEl.innerHTML = `<div class="lab-solution-empty">@lang('Solutions are disabled for this bank.')</div>`;
+                    return;
+                }
+                if (revSet.size === 0) {
+                    solScrollEl.innerHTML = `<div class="lab-solution-empty">@lang('Click a task on the left or "Show Answer" below to view the solution.')</div>`;
+                    return;
+                }
+
+                let html = '';
+                [...revSet].sort((a, b) => a - b).forEach(tIdx => {
+                    const task = tasks[tIdx];
+                    if (!task) return;
+                    const cmdText = (task.commandText || '').trim();
+                    const solImgs = getImages(task, 'solutionImages', 'solutionImage');
+
+                    let imgsHtml = '';
+                    if (solImgs.length > 0) {
+                        imgsHtml = `<div class="lab-solution-strip">` + solImgs.map((img, i) => {
+                            if (i === 0 && task.solutionSlice && task.solutionWidth && task.solutionHeight) {
+                                const s = task.solutionSlice;
+                                const imgW = `${(task.solutionWidth / s.width) * 100}%`;
+                                const tx = `${(s.x / task.solutionWidth) * -100}%`;
+                                const ty = `${(s.y / task.solutionHeight) * -100}%`;
+                                return `<div class="lab-solution-slice" style="aspect-ratio: ${s.width} / ${s.height};"><img src="${escapeHtml(img)}" alt="Solution" style="width:${imgW};max-width:none;transform:translate(${tx},${ty});"></div>`;
+                            }
+                            return `<img src="${escapeHtml(img)}" alt="Solution ${i + 1}" loading="lazy">`;
+                        }).join('') + `</div>`;
+                    }
+
+                    html += `
+                        <section class="lab-solution-card">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6>${escapeHtml(task.label || `Task ${tIdx + 1}`)}</h6>
+                                ${cmdText ? `<button type="button" class="btn btn--dark btn--sm" data-copy-cmd="${escapeHtml(cmdText)}"><i class="las la-copy"></i> @lang('Copy')</button>` : ''}
+                            </div>
+                            ${cmdText ? `<pre class="lab-solution-command">${escapeHtml(cmdText)}</pre>` : ''}
+                            ${imgsHtml || (!cmdText ? '<p class="mb-0 opacity-75">@lang("No solution attached.")</p>' : '')}
+                        </section>
+                    `;
+                });
+                solScrollEl.innerHTML = html;
+            }
+
+            function renderLab(index) {
+                const lab = labs[index];
+                if (!lab) return;
+                if (lab.locked) {
+                    if (typeof notify === 'function') notify('warning', '@lang("Upgrade your subscription plan to unlock this lab.")');
+                    return;
+                }
+                currentIndex = index;
+                viewedSet.add(index);
+                if (!revealedByLab[index]) revealedByLab[index] = new Set();
+
+                const labNo = lab.lab_number || (index + 1);
+                currentNumEl.textContent = labNo;
+                topoNumEl.textContent = labNo;
+
+                topoZoom = 1; topoPanX = 0; topoPanY = 0;
+                taskZoom = 1; taskPanX = 0; taskPanY = 0; taskBlurred = false;
+                topoImg.classList.remove('is-blurred');
+                topoImg.src = lab.topology_image || '';
+                topoImg.style.display = lab.topology_image ? 'block' : 'none';
+                applyTopoTransform();
+
+                const tasks = Array.isArray(lab.tasks) ? lab.tasks : [];
+                let tHtml = '';
+                let hasTaskImgs = false;
+                tasks.forEach((task) => {
+                    const stmt = (task.taskText || task.text || '').trim();
+                    const tImgs = getImages(task, 'taskImages', 'taskImage');
+                    if (tImgs.length > 0) hasTaskImgs = true;
+                    tHtml += `${stmt ? `<div class="lab-task-statement">${escapeHtml(stmt)}</div>` : ''}${tImgs.map(img => `<div class="lab-task-stage"><img src="${escapeHtml(img)}" alt="Task exhibit" loading="lazy"></div>`).join('')}`;
+                });
+                taskListEl.innerHTML = tHtml || `<p class="mb-0 opacity-75">@lang('No tasks configured.')</p>`;
+                if (taskZoomControls) taskZoomControls.classList.toggle('d-none', !hasTaskImgs);
+                applyTaskTransform();
+
+                prevBtn.disabled = index <= 0;
+                let hasNext = false;
+                for (let i = index + 1; i < labs.length; i++) { if (!labs[i].locked) { hasNext = true; break; } }
+                nextBtn.classList.toggle('d-none', !hasNext);
+                exitBtn.classList.toggle('d-none', hasNext);
+                markReviewBtn.classList.toggle('active', reviewSet.has(index));
+
+                navGrid.querySelectorAll('[data-lab-go]').forEach(btn => {
+                    const idx = parseInt(btn.getAttribute('data-lab-go'), 10);
+                    btn.classList.toggle('is-current', idx === index);
+                    btn.classList.toggle('is-answered', viewedSet.has(idx) && idx !== index);
+                    btn.classList.toggle('is-review', reviewSet.has(idx));
+                });
+
+                renderSolutions();
+            }
+
+            taskListEl.addEventListener('click', e => {
+                const btn = e.target.closest('[data-reveal-task]');
+                if (!btn) return;
+                const tIdx = parseInt(btn.getAttribute('data-reveal-task'), 10);
+                const revSet = revealedByLab[currentIndex] || (revealedByLab[currentIndex] = new Set());
+                if (revSet.has(tIdx)) revSet.delete(tIdx);
+                else revSet.add(tIdx);
+                renderLab(currentIndex);
+            });
+
+            solScrollEl.addEventListener('click', e => {
+                const copyBtn = e.target.closest('[data-copy-cmd]');
+                if (copyBtn) {
+                    navigator.clipboard?.writeText(copyBtn.getAttribute('data-copy-cmd'));
+                    if (typeof notify === 'function') notify('success', '@lang("Commands copied")');
+                }
+            });
+
+            toggleAllBtn?.addEventListener('click', () => {
+                const tasks = Array.isArray(labs[currentIndex]?.tasks) ? labs[currentIndex].tasks : [];
+                const revSet = revealedByLab[currentIndex] || (revealedByLab[currentIndex] = new Set());
+                if (revSet.size >= tasks.length) revSet.clear();
+                else tasks.forEach((_, i) => revSet.add(i));
+                renderLab(currentIndex);
+            });
+
+            markReviewBtn.addEventListener('click', () => {
+                if (reviewSet.has(currentIndex)) reviewSet.delete(currentIndex);
+                else reviewSet.add(currentIndex);
+                renderLab(currentIndex);
+            });
+
+            solBlurBtn?.addEventListener('click', () => {
+                solutionsBlurred = !solutionsBlurred;
+                solScrollEl.classList.toggle('solutions-are-blurred', solutionsBlurred);
+            });
+
+            prevBtn.addEventListener('click', () => { if (currentIndex > 0) renderLab(currentIndex - 1); });
+            nextBtn.addEventListener('click', () => {
+                for (let i = currentIndex + 1; i < labs.length; i++) { if (!labs[i].locked) { renderLab(i); break; } }
+            });
+
+            document.getElementById('taskZoomIn')?.addEventListener('click', () => { taskZoom = Math.min(3, +(taskZoom + 0.1).toFixed(2)); applyTaskTransform(); });
+            document.getElementById('taskZoomOut')?.addEventListener('click', () => {
+                taskZoom = Math.max(1, +(taskZoom - 0.1).toFixed(2));
+                if (taskZoom === 1) { taskPanX = 0; taskPanY = 0; }
+                applyTaskTransform();
+            });
+            document.getElementById('taskZoomReset')?.addEventListener('click', () => {
+                taskZoom = 1; taskPanX = 0; taskPanY = 0; applyTaskTransform();
+            });
+            document.getElementById('taskBlurBtn')?.addEventListener('click', () => { taskBlurred = !taskBlurred; applyTaskTransform(); });
+            taskListEl.addEventListener('mousedown', e => {
+                const stage = e.target.closest('.lab-task-stage');
+                if (!stage || taskZoom <= 1) return;
+                e.preventDefault();
+                taskDragging = true; taskStartX = e.clientX - taskPanX; taskStartY = e.clientY - taskPanY;
+                stage.classList.add('is-dragging');
+            });
+
+            document.getElementById('topoZoomIn')?.addEventListener('click', () => { topoZoom = Math.min(3, +(topoZoom + 0.1).toFixed(2)); applyTopoTransform(); });
+            document.getElementById('topoZoomOut')?.addEventListener('click', () => {
+                topoZoom = Math.max(1, +(topoZoom - 0.1).toFixed(2));
+                if (topoZoom === 1) { topoPanX = 0; topoPanY = 0; }
+                applyTopoTransform();
+            });
+            document.getElementById('topoZoomReset')?.addEventListener('click', () => {
+                topoZoom = 1; topoPanX = 0; topoPanY = 0; applyTopoTransform();
+            });
+            document.getElementById('topoBlurBtn')?.addEventListener('click', () => topoImg.classList.toggle('is-blurred'));
+            topoStage.addEventListener('mousedown', e => {
+                if (topoZoom <= 1) return;
+                e.preventDefault();
+                topoDragging = true; topoStartX = e.clientX - topoPanX; topoStartY = e.clientY - topoPanY;
+                topoStage.classList.add('is-dragging');
+            });
+            window.addEventListener('mousemove', e => {
+                if (topoDragging) {
+                    topoPanX = e.clientX - topoStartX; topoPanY = e.clientY - topoStartY;
+                    applyTopoTransform();
+                }
+                if (taskDragging) {
+                    taskPanX = e.clientX - taskStartX; taskPanY = e.clientY - taskStartY;
+                    applyTaskTransform();
+                }
+            });
+            window.addEventListener('mouseup', () => {
+                if (topoDragging) { topoDragging = false; topoStage.classList.remove('is-dragging'); }
+                if (taskDragging) {
+                    taskDragging = false;
+                    taskListEl.querySelectorAll('.lab-task-stage.is-dragging').forEach(s => s.classList.remove('is-dragging'));
+                }
+            });
+
+            navGrid.addEventListener('click', e => {
+                const goBtn = e.target.closest('[data-lab-go]');
+                if (goBtn) { renderLab(parseInt(goBtn.getAttribute('data-lab-go'), 10)); return; }
+                if (e.target.closest('[data-lab-locked]') && typeof notify === 'function') {
+                    notify('warning', '@lang("Upgrade your plan to unlock all labs.")');
+                }
+            });
+
+            fullscreenBtn?.addEventListener('click', () => {
+                if (!document.fullscreenElement) rootEl.requestFullscreen?.().catch(() => {});
+                else document.exitFullscreen?.().catch(() => {});
+            });
+            document.addEventListener('fullscreenchange', () => {
+                const isFs = document.fullscreenElement === rootEl;
+                if (isFs) hasEnteredFullscreen = true;
+                else if (examSecurityEnabled && hasEnteredFullscreen) {
+                    showSecurityOverlay('fullscreen_exit', false);
+                }
+                fullscreenBtn?.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+                const icon = fullscreenBtn?.querySelector('[data-fullscreen-icon]');
+                const label = fullscreenBtn?.querySelector('[data-fullscreen-label]');
+                if (icon) icon.className = isFs ? 'las la-compress' : 'las la-expand';
+                if (label) label.textContent = isFs ? fullscreenBtn.dataset.exitLabel : fullscreenBtn.dataset.enterLabel;
+            });
+
+            function showSecurityOverlay(eventName, temporary = false) {
+                if (!examSecurityEnabled || !securityOverlay) return;
+                if (securityNoticeTimer) window.clearTimeout(securityNoticeTimer);
+                const msgs = {
+                    screen_capture: 'Screen capture is restricted to protect exam content.',
+                    copy: 'Copying exam content is restricted.',
+                    contextmenu: 'Inspection and context-menu actions are restricted.',
+                    print_attempt: 'Printing exam content is restricted.',
+                    shortcut_attempt: 'This shortcut was blocked while protecting exam content.',
+                    window_blur: 'Your lab is paused while the window is not active. Return to continue.',
+                    fullscreen_exit: 'Full-screen mode was exited. Return to continue.'
+                };
+                if (securityOverlayText) securityOverlayText.textContent = msgs[eventName] || 'This exam content is protected.';
+                securityOverlay.hidden = false;
+                securityOverlay.setAttribute('aria-hidden', 'false');
+                requestAnimationFrame(() => securityOverlay.classList.add('is-visible'));
+                logSecurityEvent(eventName, {});
+                if (temporary) securityNoticeTimer = window.setTimeout(hideSecurityOverlay, 2400);
+            }
+            function hideSecurityOverlay() {
+                if (!securityOverlay) return;
+                securityOverlay.classList.remove('is-visible');
+                securityOverlay.setAttribute('aria-hidden', 'true');
+                securityOverlay.hidden = true;
+            }
+            resumeFromSecurityOverlay?.addEventListener('click', hideSecurityOverlay);
+
+            if (examSecurityEnabled) {
+                document.addEventListener('contextmenu', e => {
+                    if (rootEl.contains(e.target)) { e.preventDefault(); showSecurityOverlay('contextmenu', true); }
+                }, true);
+                document.addEventListener('copy', e => {
+                    if (rootEl.contains(e.target) && !e.target.closest('input, textarea, [data-copy-cmd]')) {
+                        e.preventDefault(); showSecurityOverlay('copy', true);
+                    }
+                }, true);
+                document.addEventListener('keydown', e => {
+                    const key = String(e.key || '').toLowerCase();
+                    const isPrt = e.code === 'PrintScreen' || ['printscreen', 'snapshot', 'prtsc'].includes(key);
+                    const isWinClip = Boolean(e.metaKey || e.getModifierState?.('OS')) && e.shiftKey && key === 's';
+                    if (isPrt || isWinClip) { lastScreenCaptureAt = Date.now(); e.preventDefault(); showSecurityOverlay('screen_capture', false); return; }
+                    if ((e.ctrlKey || e.metaKey) && ['p', 's', 'u'].includes(key)) { e.preventDefault(); showSecurityOverlay(key === 'p' ? 'print_attempt' : 'shortcut_attempt', true); }
+                    if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(key))) { e.preventDefault(); showSecurityOverlay('shortcut_attempt', true); }
+                }, true);
+                document.addEventListener('keyup', e => {
+                    const key = String(e.key || '').toLowerCase();
+                    if (e.code === 'PrintScreen' || ['printscreen', 'snapshot', 'prtsc'].includes(key)) {
+                        lastScreenCaptureAt = Date.now(); e.preventDefault(); showSecurityOverlay('screen_capture', false);
+                    }
+                }, true);
+                window.addEventListener('beforeprint', () => showSecurityOverlay('print_attempt', false));
+                window.addEventListener('blur', () => {
+                    const isCapture = (Date.now() - lastScreenCaptureAt) < 1500;
+                    showSecurityOverlay(isCapture ? 'screen_capture' : 'window_blur', false);
+                    lastScreenCaptureAt = 0;
+                });
+            }
+
+            const backdrop = document.getElementById('labScratchBackdrop');
+            const cliPane = document.getElementById('labCliPane');
+            const notesPane = document.getElementById('labNotesPane');
+            const cliOutput = document.getElementById('labCliOutput');
+            const cliPrompt = document.getElementById('labCliPrompt');
+            const cliInput = document.getElementById('labCliInput');
+            const notesArea = document.getElementById('labNotesTextarea');
+            let cliMode = 'user', hostname = 'Router';
+
+            function updatePrompt() {
+                cliPrompt.textContent = cliMode === 'user' ? `${hostname}>` : (cliMode === 'priv' ? `${hostname}#` : `${hostname}(config)#`);
+            }
+            function appendCli(text) { cliOutput.textContent += text + '\n'; cliOutput.scrollTop = cliOutput.scrollHeight; }
+            appendCli('Cisco IOS Lab Scratchpad ready. Type "help" for commands.');
+
+            cliInput?.addEventListener('keydown', e => {
+                if (e.key !== 'Enter') return;
+                const cmd = cliInput.value.trim();
+                cliInput.value = '';
+                appendCli(`${cliPrompt.textContent} ${cmd}`);
+                const lower = cmd.toLowerCase();
+                if (!cmd) return;
+                if (lower === 'clear') { cliOutput.textContent = ''; return; }
+                if (lower === 'help' || lower === '?') appendCli('Available: enable, disable, conf t, exit, end, hostname <name>, show run, clear');
+                else if (lower === 'enable' || lower === 'en') { cliMode = 'priv'; updatePrompt(); }
+                else if (lower === 'disable') { cliMode = 'user'; updatePrompt(); }
+                else if (lower === 'conf t' || lower === 'configure terminal') {
+                    if (cliMode === 'priv') { cliMode = 'config'; updatePrompt(); } else appendCli('% Invalid input: enter enable mode first.');
+                }
+                else if (lower === 'exit' || lower === 'end') { cliMode = cliMode === 'config' ? 'priv' : 'user'; updatePrompt(); }
+                else if (lower.startsWith('hostname ') && cliMode === 'config') { hostname = cmd.slice(9).trim() || hostname; updatePrompt(); }
+                else if (lower.startsWith('show ')) appendCli(`! Simulated output for: ${cmd}\nhostname ${hostname}\n!`);
+                else appendCli(`! Recorded: ${cmd}`);
+            });
+
+            document.getElementById('labScratchToggle')?.addEventListener('click', () => {
+                notesArea.value = localStorage.getItem(`dumps_lab_notes_${labs[currentIndex]?.id || currentIndex}`) || '';
+                backdrop.classList.remove('d-none');
+            });
+            document.getElementById('labScratchClose')?.addEventListener('click', () => backdrop.classList.add('d-none'));
+            notesArea?.addEventListener('input', () => localStorage.setItem(`dumps_lab_notes_${labs[currentIndex]?.id || currentIndex}`, notesArea.value));
+            backdrop?.querySelectorAll('[data-scratch-tab]').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const isCli = tab.getAttribute('data-scratch-tab') === 'cli';
+                    cliPane.classList.toggle('d-none', !isCli);
+                    notesPane.classList.toggle('d-none', isCli);
+                    backdrop.querySelectorAll('[data-scratch-tab]').forEach(b => {
+                        b.classList.toggle('btn--base', b === tab);
+                        b.classList.toggle('btn--dark', b !== tab);
+                    });
+                });
+            });
+
+            renderLab(0);
+        })();
+    </script>
+@endpush

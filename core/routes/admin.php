@@ -107,6 +107,15 @@ Route::middleware('admin')->group(function () {
         Route::post('settings', 'updateSettings')->name('settings');
     });
 
+    
+    Route::controller('ManageLabController')->name('exams.labs.')->prefix('exams/labs')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('create', 'form')->name('create');
+        Route::get('{id}/edit', 'form')->name('edit');
+        Route::post('store/{id?}', 'store')->name('store');
+        Route::post('delete/{id}', 'delete')->name('delete');
+    });
+
     Route::controller('ExamSimulationController')->name('exams.simulation.')->prefix('exams/simulation')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('settings', 'updateSettings')->name('settings');

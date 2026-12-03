@@ -38,7 +38,7 @@
                                             <span>{{ __($exam?->category?->name ?? '') }}</span>
                                         </td>
                                         <td>
-                                            <span>{{ $exam->active_questions_count }}</span>
+                                            <span>{{ ($exam->isAggregate() || $exam->isLabs()) ? $exam->activeQuestionCount() : $exam->active_questions_count }}</span>
                                         </td>
                                         <td>
                                             <span>{{ getAmount($exam->pass_percentage) }}%</span>

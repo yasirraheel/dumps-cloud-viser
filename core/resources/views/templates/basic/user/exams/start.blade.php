@@ -47,7 +47,7 @@
                     </div>
                 </header>
 
-                @if ($examSecurityEnabled && ($securityWatermarkSettings['enabled'] ?? true) && $securityWatermarkLines->isNotEmpty())
+                @if (($securityWatermarkSettings['enabled'] ?? true) && $securityWatermarkLines->isNotEmpty())
                     <div class="exam-security-watermark" id="examSecurityWatermark" aria-hidden="true" style="--watermark-columns: {{ $securityWatermarkLines->count() }}; --watermark-opacity: {{ $securityWatermarkOpacity }};">
                         @for ($watermarkRow = 0; $watermarkRow < $securityWatermarkDensity; $watermarkRow++)
                             @foreach ($securityWatermarkLines as $watermarkLine)
@@ -303,7 +303,7 @@
                     const now=Date.now(),last=securityEventCooldowns.get(event)||0;
                     if(now-last<1500||!securityEventUrl)return;
                     securityEventCooldowns.set(event,now);
-                    fetch(securityEventUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({event,metadata})}).catch(()=>null);
+                    fetch(securityEventUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({event,metadata})}).then(async r=>{const d=await r.json().catch(()=>({}));if(d?.suspended||d?.account_suspended||(r.status===403&&d?.redirect_url)){notify('error',d?.message||'@lang('Your account has been suspended due to exam security violations.')');window.setTimeout(()=>{window.location.href=d?.redirect_url||'{{ route('user.authorization') }}'},900)}}).catch(()=>null);
                 }
                 function showSecurityOverlay(event,metadata={},temporary=false,shouldLog=true){
                     if(!examSecurityEnabled||!securityOverlay)return;
@@ -379,9 +379,9 @@
                     }
                     return {questionId:node?.dataset.questionId||null,answer,answerData};
                 }
-                function sessionPayload(){
+                function sessionPayload(targetIndex=current){
                     const payload=currentPayload();
-                    return {question_id:payload.questionId,current_question:current,remaining_seconds:secondsRemaining,is_paused:timerPaused,answer:payload.answer,answer_data:payload.answerData,attempted_questions:[...attemptedIndexes],flagged_questions:[...reviewed],revealed_questions:[...revealed],committed_questions:[...committed]};
+                    return {question_id:payload.questionId,current_question:targetIndex,remaining_seconds:secondsRemaining,is_paused:timerPaused,answer:payload.answer,answer_data:payload.answerData,attempted_questions:[...attemptedIndexes],flagged_questions:[...reviewed],revealed_questions:[...revealed],committed_questions:[...committed]};
                 }
                 function updateScore(score){
                     if(!scoreBox||!score)return;
@@ -444,12 +444,12 @@
                 function waitForScorePaint(){
                     return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
                 }
-                async function persistSession(){
+                async function persistSession(targetIndex=current){
                     if(!saveUrl||!form||!step()||dragConfirmationPending)return null;
                     // Coalesce timer/focus events into one in-flight request. The
                     // old serial queue could build a backlog and make the final
                     // time-up submit collide with stale session saves.
-                    sessionSaveLatest=sessionPayload();
+                    sessionSaveLatest=sessionPayload(targetIndex);
                     if(sessionSaveRequest)return sessionSaveRequest;
                     sessionSaveRequest=(async()=>{
                         let responsePayload=null;
@@ -793,14 +793,65 @@
                             panStart=null;
                             viewer.classList.remove('is-panning');
                         };
-                        const update=()=>{
+                        const update=(prevZoom=zoom)=>{
+                            let cx=0.5,cy=0.5;
+                            if(frame&&prevZoom>1&&frame.scrollWidth>0&&frame.scrollHeight>0){
+                                cx=(frame.scrollLeft+frame.clientWidth/2)/frame.scrollWidth;
+                                cy=(frame.scrollTop+frame.clientHeight/2)/frame.scrollHeight;
+                            }
                             zoom=Number(zoom.toFixed(2));
+                            // Measure 100% layout dimensions BEFORE adding .is-zoomed or mutating styles
+                            if(zoom>1){
+                                if(frame&&!frame.dataset.lockedHeight&&frame.clientHeight>0){
+                                    frame.dataset.lockedHeight=String(frame.clientHeight);
+                                }
+                                if(image&&!image.dataset.baseWidth&&image.clientWidth>0){
+                                    image.dataset.baseWidth=String(image.clientWidth);
+                                }
+                            }
                             viewer.dataset.zoom=String(zoom);
                             viewer.classList.toggle('is-zoomed',zoom>1);
                             if(output)output.textContent=Math.round(zoom*100)+'%';
                             if(zoomIn)zoomIn.disabled=zoom>=3.5;
                             if(zoomOut)zoomOut.disabled=zoom<=1;
-                            if(zoom<=1&&frame){frame.scrollLeft=0;frame.scrollTop=0;stopPanning()}
+                            if(frame){
+                                if(zoom<=1){
+                                    frame.style.height='';
+                                    frame.style.maxHeight='';
+                                    delete frame.dataset.lockedHeight;
+                                }else if(frame.dataset.lockedHeight){
+                                    frame.style.height=frame.dataset.lockedHeight+'px';
+                                    frame.style.maxHeight=frame.dataset.lockedHeight+'px';
+                                }
+                            }
+                            if(image){
+                                if(zoom<=1){
+                                    image.style.width='';
+                                    image.style.height='';
+                                    image.style.maxWidth='';
+                                    image.style.maxHeight='';
+                                    image.style.margin='';
+                                    image.style.transform='';
+                                    delete image.dataset.baseWidth;
+                                }else{
+                                    const baseW=Number(image.dataset.baseWidth)||image.clientWidth;
+                                    image.style.maxWidth='none';
+                                    image.style.maxHeight='none';
+                                    image.style.width=Math.round(baseW*zoom)+'px';
+                                    image.style.height='auto';
+                                    image.style.margin='0 auto';
+                                    image.style.transform='none';
+                                }
+                            }
+                            if(frame){
+                                if(zoom<=1){frame.scrollLeft=0;frame.scrollTop=0;stopPanning()}
+                                else{
+                                    requestAnimationFrame(()=>{
+                                        frame.scrollLeft=Math.max(0,cx*frame.scrollWidth-frame.clientWidth/2);
+                                        frame.scrollTop=Math.max(0,cy*frame.scrollHeight-frame.clientHeight/2);
+                                    });
+                                }
+                            }
                         };
                         if(frame){
                             frame.addEventListener('pointerdown',event=>{
@@ -822,10 +873,11 @@
                             frame.addEventListener('lostpointercapture',stopPanning);
                         }
                         viewer.querySelectorAll('[data-zoom-action]').forEach(button=>button.addEventListener('click',()=>{
+                            const prevZoom=zoom;
                             if(button.dataset.zoomAction==='in')zoom=Math.min(3.5,zoom+0.1);
                             else if(button.dataset.zoomAction==='out')zoom=Math.max(1,zoom-0.1);
                             else zoom=1;
-                            update();
+                            update(prevZoom);
                         }));
                         update();
                     });
@@ -863,17 +915,18 @@
                     if(index!==current)attemptedIndexes.add(current);
                     loading=true;container.classList.add('is-loading');refresh();showActionLoader(actionTitle,'@lang('Your exam is being saved and the question is loading.')');
                     try{
-                        await persistSession();
-                        // Keep the loader visible until the returned score has
-                        // been painted before replacing the question content.
+                        await persistSession(index);
                         await waitForScorePaint();
                         const {response,payload}=await fetchJsonWithTimeout(questionUrl.replace('__INDEX__',String(index)),{headers:examAccessHeaders({Accept:'application/json','X-Requested-With':'XMLHttpRequest','Cache-Control':'no-cache'})},12000);
                         if(!response.ok)throw new Error('Question request failed');
                         container.innerHTML=payload.html;current=index;
                         if(payload.answered)answeredIndexes.add(index);else answeredIndexes.delete(index);
                         if(payload.revealed){revealed.add(index);committed.add(index)}
-                        bindCurrent();refresh(true);
-                        if(payload.revealed)window.setTimeout(()=>revealCurrent(),0);
+                        if(payload.live_score)updateScore(payload.live_score);
+                        bindCurrent();
+                        if(payload.revealed)await revealCurrent(false);
+                        refresh(true);
+                        await waitForScorePaint();
                     }catch(error){notify('error','@lang('Unable to load this question. Please try again.')')}
                     finally{loading=false;container.classList.remove('is-loading');refresh();hideActionLoader()}
                 }

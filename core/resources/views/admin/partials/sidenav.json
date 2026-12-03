@@ -70,6 +70,17 @@
             },
             {
                 "keyword": [
+                    "Labs",
+                    "Manage Labs",
+                    "CCNA Labs",
+                    "Hands-on Labs"
+                ],
+                "title": "Manage Labs",
+                "route_name": "admin.exams.labs.index",
+                "menu_active": "admin.exams.labs.*"
+            },
+            {
+                "keyword": [
                     "Declared Result",
                     "Result Publication",
                     "Result management",
