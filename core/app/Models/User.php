@@ -31,6 +31,7 @@ class User extends Authenticatable {
         'ver_code_send_at'  => 'datetime',
         'exam_preferences'  => 'array',
         'exam_security_violation_reset_at' => 'datetime',
+        'can_view_original_source' => 'boolean',
     ];
 
     public function plan() {

@@ -19,8 +19,9 @@
     $questionTitleItems = $questionTitleIsList
         ? array_map(static fn ($line) => preg_replace('/^(?:\\*|•|-)\\s*/u', '', $line), $nonEmptyQuestionTitleLines)
         : [];
-    $originalSourceImage = $question->original_source_image;
-    if (!$originalSourceImage && $type === 'drag_drop' && ($exam->title ?? null) === 'Drag & Drop Special Bank') {
+    $canViewOriginalSource = (bool) (auth()->user()?->can_view_original_source ?? false);
+    $originalSourceImage = $canViewOriginalSource ? $question->original_source_image : null;
+    if ($canViewOriginalSource && !$originalSourceImage && $type === 'drag_drop' && ($exam->title ?? null) === 'Drag & Drop Special Bank') {
         $sourceOrder = (int) ($question->sort_order ?? 0);
         if ($sourceOrder >= 1 && $sourceOrder <= 21) {
             $originalSourceImage = "original_sources/d{$sourceOrder}.png";

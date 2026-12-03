@@ -166,7 +166,9 @@ trait ApiV1Trait
             'explanation' => $question->explanationForDisplayedOptionOrder(),
             'cli_snippet' => $question->cli_snippet ?: null,
             'exhibit_image_url' => $this->resolvePublicMediaUrl($question->exhibit_image),
-            'original_source_image_url' => $this->resolvePublicMediaUrl($question->original_source_image),
+            'original_source_image_url' => (auth()->user()?->can_view_original_source ?? false)
+                ? $this->resolvePublicMediaUrl($question->original_source_image)
+                : null,
             'answer_metadata' => [
                 'correct_indices' => array_values($correctIndices),
                 'correct_option_ids' => array_values($correctOptionIds),

@@ -161,6 +161,15 @@
                                            @if ($user->sv) checked @endif>
                                 </div>
                             </div>
+
+                            <div class="col-md-6 col-12">
+                                <div class="form-group">
+                                    <label>@lang('Original Source Access')</label>
+                                    <input type="checkbox" data-width="100%" data-onstyle="-success" data-offstyle="-danger"
+                                           data-bs-toggle="toggle" data-on="@lang('Allowed')" data-off="@lang('Restricted')" name="can_view_original_source"
+                                           @if ($user->can_view_original_source) checked @endif>
+                                </div>
+                            </div>
                             <div class="col-md-12">
                                 <button type="submit" class="btn btn--primary w-100 h-45">@lang('Submit')
                                 </button>

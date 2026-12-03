@@ -136,6 +136,7 @@ class ManageUsersController extends Controller {
         $user->ev = $request->ev ? Status::VERIFIED : Status::UNVERIFIED;
         $user->sv = $request->sv ? Status::VERIFIED : Status::UNVERIFIED;
         $user->ts = $request->ts ? Status::ENABLE : Status::DISABLE;
+        $user->can_view_original_source = $request->boolean('can_view_original_source');
 
         $user->save();
 
