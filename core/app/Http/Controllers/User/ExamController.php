@@ -977,10 +977,17 @@ class ExamController extends Controller {
         $settings = $attendExam->exam_settings
             ? $this->settingsForAttempt($attendExam)
             : array_merge($this->defaultExamSettings(), ['timer' => 'legacy_duration']);
+        $timer = (string) ($settings['timer'] ?? 'not_timed');
         $attendExam->is_paused = false;
-        $attendExam->remaining_seconds = ($settings['timer'] ?? null) === 'legacy_duration'
-            ? (int) $exam->duration * 60
-            : $this->timerSecondsForAttempt((string) ($settings['timer'] ?? 'not_timed'), count($targetIds), $availableQuestionCount);
+        if ($timer === 'not_timed') {
+            $attendExam->remaining_seconds = null;
+        } else {
+            $fullConfiguredSeconds = $timer === 'legacy_duration'
+                ? ((int) $exam->duration * 60)
+                : ($this->timerSeconds($timer, $availableQuestionCount) ?? ((int) $exam->duration * 60));
+            $minimumRetakeSeconds = count($targetIds) * 300; // Minimum 5 minutes per retake question
+            $attendExam->remaining_seconds = max($fullConfiguredSeconds, $minimumRetakeSeconds);
+        }
         $attendExam->current_question = 0;
         $attendExam->retake_question_ids = $targetIds;
         $attendExam->session_answers = [];
@@ -1555,9 +1562,11 @@ class ExamController extends Controller {
         $availableQuestionCount = count($this->orderedQuestionIds($exam));
         $allQuestionIds = $this->attemptQuestionIds($exam, $attendExam);
         $questionIds = $this->flowQuestionIds($allQuestionIds, $attendExam);
-        $attemptTimerLabel = ($attemptSettings['timer'] ?? null) === 'legacy_duration'
-            ? (int) $exam->duration . ' minutes'
-            : $this->timerLabel($attemptSettings, count($questionIds), $availableQuestionCount);
+        $attemptTimerLabel = !empty($attendExam->retake_question_ids) && $attendExam->remaining_seconds !== null
+            ? ((int) ceil($attendExam->remaining_seconds / 60)) . ' minutes'
+            : (($attemptSettings['timer'] ?? null) === 'legacy_duration'
+                ? (int) $exam->duration . ' minutes'
+                : $this->timerLabel($attemptSettings, count($questionIds), $availableQuestionCount));
         $questionsById = $this->questionQuery($exam)
             ->active()
             ->orderBy('sort_order')
