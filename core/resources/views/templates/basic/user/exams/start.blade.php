@@ -47,6 +47,13 @@
                     </div>
                 </header>
 
+                <div class="alert alert-danger d-flex align-items-center justify-content-between gap-2 my-2 d-none" id="examOfflineBanner" role="alert">
+                    <div>
+                        <i class="las la-wifi me-1" aria-hidden="true"></i>
+                        <strong id="examOfflineBannerText">@lang('No internet connection. Please check your connection — progress cannot be saved to the server while offline.')</strong>
+                    </div>
+                </div>
+
                 @if (($securityWatermarkSettings['enabled'] ?? true) && $securityWatermarkLines->isNotEmpty())
                     <div class="exam-security-watermark" id="examSecurityWatermark" aria-hidden="true" style="--watermark-columns: {{ $securityWatermarkLines->count() }}; --watermark-opacity: {{ $securityWatermarkOpacity }};">
                         @for ($watermarkRow = 0; $watermarkRow < $securityWatermarkDensity; $watermarkRow++)
@@ -444,12 +451,41 @@
                 function waitForScorePaint(){
                     return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
                 }
+                const offlineBanner=document.getElementById('examOfflineBanner');
+                const offlineBannerText=document.getElementById('examOfflineBannerText');
+                const backupKey='dumps_exam_backup_'+String(@json($attendExam->id));
+                function setOfflineState(isOffline,customText){
+                    if(!offlineBanner)return;
+                    if(isOffline){
+                        if(customText&&offlineBannerText)offlineBannerText.textContent=customText;
+                        offlineBanner.classList.remove('d-none');
+                    }else{
+                        offlineBanner.classList.add('d-none');
+                    }
+                }
+                window.addEventListener('offline',()=>{
+                    setOfflineState(true,'@lang('No internet connection. Your current answer is saved locally and will sync once reconnected.')');
+                    notify('error','@lang('Internet connection lost. Reconnect to save and continue.')');
+                });
+                window.addEventListener('online',async()=>{
+                    setOfflineState(false);
+                    notify('success','@lang('Internet reconnected. Syncing your exam progress...')');
+                    await persistSession(current);
+                });
+                if(!navigator.onLine){
+                    setOfflineState(true,'@lang('No internet connection. Please reconnect to continue saving progress.')');
+                }
                 async function persistSession(targetIndex=current){
                     if(!saveUrl||!form||!step()||dragConfirmationPending)return null;
+                    sessionSaveLatest=sessionPayload(targetIndex);
+                    try{localStorage.setItem(backupKey,JSON.stringify({at:Date.now(),payload:sessionSaveLatest}))}catch(e){}
+                    if(!navigator.onLine){
+                        setOfflineState(true,'@lang('No internet connection. Your current answer is backed up locally and will sync once online.')');
+                        return null;
+                    }
                     // Coalesce timer/focus events into one in-flight request. The
                     // old serial queue could build a backlog and make the final
                     // time-up submit collide with stale session saves.
-                    sessionSaveLatest=sessionPayload(targetIndex);
                     if(sessionSaveRequest)return sessionSaveRequest;
                     sessionSaveRequest=(async()=>{
                         let responsePayload=null;
@@ -457,11 +493,20 @@
                             while(sessionSaveLatest){
                                 const payloadToSave=sessionSaveLatest;
                                 sessionSaveLatest=null;
-                                const {response,payload}=await fetchJsonWithTimeout(saveUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'Cache-Control':'no-cache'}),body:JSON.stringify(payloadToSave)},7000);
+                                const {response,payload}=await fetchJsonWithTimeout(saveUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'Cache-Control':'no-cache'}),body:JSON.stringify(payloadToSave)},12000);
                                 responsePayload=response.ok?payload:null;
-                                if(responsePayload?.success)updateScore(responsePayload.live_score);
+                                if(responsePayload?.success){
+                                    setOfflineState(false);
+                                    try{localStorage.removeItem(backupKey)}catch(e){}
+                                    updateScore(responsePayload.live_score);
+                                }else{
+                                    setOfflineState(true,'@lang('Unable to save progress to server. Please check your internet connection.')');
+                                }
                             }
-                        }catch(error){responsePayload=null}
+                        }catch(error){
+                            responsePayload=null;
+                            setOfflineState(true,'@lang('Connection issue while saving progress. Please check your internet and try again.')');
+                        }
                         finally{sessionSaveRequest=null}
                         return responsePayload;
                     })();
@@ -539,17 +584,24 @@
                     explanation.innerHTML=payload.explanation||'';explanation.classList.add('is-visible');decorateExplanation(explanation);
                 }
                 async function revealCurrent(force=false){
-                    if(loading&&!force)return false;
-                    const ownsLoading=!force;
+                    const isForced=force===true;
+                    if(loading&&!isForced)return false;
+                    if(!navigator.onLine){
+                        setOfflineState(true,'@lang('No internet connection. Reconnect to check this answer.')');
+                        notify('error','@lang('No internet connection. Please reconnect and try again.')');
+                        return false;
+                    }
+                    const ownsLoading=!isForced;
                     if(ownsLoading){loading=true;refresh();showActionLoader('@lang('Checking answer')','@lang('Your answer is being checked.')')}
                     const payload=currentPayload();
                     try{
-                        const {response,payload:result}=await fetchJsonWithTimeout(answerUrl.replace('__INDEX__',String(current)),{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({answer:payload.answer,answer_data:payload.answerData})},8000);
+                        const {response,payload:result}=await fetchJsonWithTimeout(answerUrl.replace('__INDEX__',String(current)),{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({answer:payload.answer,answer_data:payload.answerData})},12000);
                         if(!response.ok)throw new Error('Unable to check this answer');
+                        setOfflineState(false);
                         const wasAnswered=hasAnswer();revealed.add(current);committed.add(current);attemptedIndexes.add(current);if(wasAnswered)answeredIndexes.add(current);
                         if(result.is_correct)incorrectIndexes.delete(current);else if(wasAnswered)incorrectIndexes.add(current);else incorrectIndexes.delete(current);
                         renderFeedback(result,payload);updateScore(result.live_score);refresh();await persistSession();return true;
-                    }catch(error){notify('error','@lang('Unable to check this answer. Please try again.')');return false}
+                    }catch(error){notify('error',!navigator.onLine?'@lang('No internet connection. Please reconnect and try again.')':'@lang('Unable to check this answer. Please try again.')');return false}
                     finally{if(ownsLoading){loading=false;refresh();hideActionLoader()}}
                 }
                 function bindDrag(){
@@ -917,22 +969,36 @@
                 }
                 async function loadQuestion(index,actionTitle='@lang('Loading question')'){
                     if(loading||index<0||index>=totalQuestions)return;
+                    if(!navigator.onLine){
+                        setOfflineState(true,'@lang('No internet connection. Please reconnect before moving to the next question.')');
+                        notify('error','@lang('No internet connection. Please reconnect and try again.')');
+                        return;
+                    }
                     if(index!==current)attemptedIndexes.add(current);
                     loading=true;container.classList.add('is-loading');refresh();showActionLoader(actionTitle,'@lang('Your exam is being saved and the question is loading.')');
                     try{
-                        await persistSession(index);
+                        const saved=await persistSession(index);
+                        if(!saved||!saved.success){
+                            throw new Error('Save failed');
+                        }
                         await waitForScorePaint();
                         const {response,payload}=await fetchJsonWithTimeout(questionUrl.replace('__INDEX__',String(index)),{headers:examAccessHeaders({Accept:'application/json','X-Requested-With':'XMLHttpRequest','Cache-Control':'no-cache'})},12000);
                         if(!response.ok)throw new Error('Question request failed');
+                        setOfflineState(false);
                         container.innerHTML=payload.html;current=index;
                         if(payload.answered)answeredIndexes.add(index);else answeredIndexes.delete(index);
                         if(payload.revealed){revealed.add(index);committed.add(index)}
                         if(payload.live_score)updateScore(payload.live_score);
                         bindCurrent();
-                        if(payload.revealed)await revealCurrent(false);
+                        if(payload.revealed)await revealCurrent(true);
                         refresh(true);
                         await waitForScorePaint();
-                    }catch(error){notify('error','@lang('Unable to load this question. Please try again.')')}
+                    }catch(error){
+                        const msg=error?.message==='Save failed'
+                            ?'@lang('Unable to save your current answer. Please check your internet connection and try again.')'
+                            :'@lang('Unable to load this question. Please check your internet connection and try again.')';
+                        notify('error',msg);
+                    }
                     finally{loading=false;container.classList.remove('is-loading');refresh();hideActionLoader()}
                 }
                 next.addEventListener('click',()=>{if(current>=totalQuestions-1){refresh();return}const canContinue=requiredActionComplete();loadQuestion(current+1,canContinue?'@lang('Loading next question')':'@lang('Skipping question')')});
@@ -954,7 +1020,7 @@
                     try{await persistSession()}
                     finally{loading=false;refresh();hideActionLoader()}
                 });
-                showAnswer?.addEventListener('click',revealCurrent);
+                showAnswer?.addEventListener('click',()=>revealCurrent(false));
                 document.addEventListener('visibilitychange',()=>{
                     const wasPaused=timerPaused;
                     if(document.hidden&&!submitting&&!submittedByTimer){
@@ -1057,6 +1123,11 @@
                 },1500);
                 async function submitExam(){
                     if(submitting)return;
+                    if(!navigator.onLine){
+                        setOfflineState(true,'@lang('No internet connection. Reconnect before submitting your exam.')');
+                        notify('error','@lang('No internet connection. Please reconnect before submitting.')');
+                        return;
+                    }
                     submitting=true;
                     hideSubmitConfirmation();
                     attemptedIndexes.add(current);
@@ -1070,7 +1141,7 @@
                 form?.addEventListener('submit',async event=>{if(submittedByTimer){attemptedIndexes.add(current);showActionLoader('@lang('Submitting exam')','@lang('Your answers are being submitted.')');return}event.preventDefault();if(submitting)return;showSubmitConfirmation()});
                 function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%30===0&&!step()?.querySelector('.drag-question'))persistSession()}
                 bindCurrent();renderClock();updatePauseDialog();if(timerPaused)persistSession();if(secondsRemaining!==null&&secondsRemaining!==undefined){tick();setInterval(tick,1000)}
-                if(revealed.has(current))revealCurrent();
+                if(revealed.has(current))revealCurrent(false);
             })();
         </script>
 @endpush
