@@ -1488,7 +1488,7 @@ class ExamController extends Controller {
             ->whereKey($questionId)
             ->select([
                 'id', 'exam_id', 'title', 'question_type', 'explanation',
-                'exhibit_image', 'original_source_image', 'cli_snippet',
+                'duplicate_reference', 'exhibit_image', 'original_source_image', 'cli_snippet',
                 'answer_data', 'result_option_id', 'sort_order'
             ])
             ->with('options', function ($query) {
@@ -1504,7 +1504,7 @@ class ExamController extends Controller {
             ->orderBy('id')
             ->select([
                 'id', 'exam_id', 'title', 'question_type', 'explanation',
-                'exhibit_image', 'original_source_image', 'cli_snippet',
+                'duplicate_reference', 'exhibit_image', 'original_source_image', 'cli_snippet',
                 'answer_data', 'result_option_id', 'sort_order'
             ])
             ->with('options', function ($query) {

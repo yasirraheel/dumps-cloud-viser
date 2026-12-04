@@ -34,7 +34,7 @@
 @endphp
 
 <article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" id="question-{{ $question->id }}">
-    <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span><span>@lang('Question') {{ $questionIndex + 1 }}</span><span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span></div>
+    <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span><span>@lang('Question') {{ $questionIndex + 1 }}</span><span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif</div>
     @if ($questionTitleIsList)
         <div class="exam-qsn-title exam-qsn-title--structured">
             <p>{{ $questionTitleIntro }}</p>

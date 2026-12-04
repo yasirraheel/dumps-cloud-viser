@@ -45,7 +45,7 @@ class Exam extends Model {
         return static::query()
             ->where('category_id', $this->category_id)
             ->where('id', '!=', $this->id)
-            ->whereNotIn('exam_type', ['category_all', 'labs'])
+            ->whereNotIn('exam_type', ['category_all', 'labs', 'duplicate_bank'])
             ->where('status', Status::ENABLE)
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -75,7 +75,7 @@ class Exam extends Model {
 
         $sourceExams = static::query()
             ->where('category_id', $categoryId)
-            ->whereNotIn('exam_type', ['category_all', 'labs'])
+            ->whereNotIn('exam_type', ['category_all', 'labs', 'duplicate_bank'])
             ->where('status', Status::ENABLE)
             ->orderBy('sort_order')
             ->orderBy('id')
