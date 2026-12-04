@@ -36,6 +36,9 @@
                         <h2>{{ __($exam->title) }}</h2>
                     </div>
                     <div class="exam-flow-tools">
+                        <span class="badge badge--danger d-none" id="examOfflineBanner" role="status" style="font-size: .78rem; padding: 5px 10px;">
+                            <i class="las la-wifi me-1" aria-hidden="true"></i><span id="examOfflineBannerText">@lang('Offline')</span>
+                        </span>
                         <div class="exam-clock {{ $sessionRemaining === null ? 'd-none' : '' }}"><i class="las la-stopwatch"></i> <span class="exam-countdown-time__hrs">00</span>:<span class="exam-countdown-time__min">00</span>:<span class="exam-countdown-time__sec">00</span></div>
                         @if ($showLiveScore)
                             <span class="exam-live-score" id="liveScore"><strong>Score: {{ $liveScore['correct'] }}/{{ $liveScore['total_questions'] }}</strong><b>{{ number_format($liveScore['percentage'], 2) }}%</b><small data-live-progress>Attempted: {{ $liveScore['attempted'] }}/{{ $liveScore['total_questions'] }}</small></span>
@@ -46,13 +49,6 @@
                         </button>
                     </div>
                 </header>
-
-                <div class="alert alert-danger d-flex align-items-center justify-content-between gap-2 my-2 d-none" id="examOfflineBanner" role="alert">
-                    <div>
-                        <i class="las la-wifi me-1" aria-hidden="true"></i>
-                        <strong id="examOfflineBannerText">@lang('No internet connection. Please check your connection — progress cannot be saved to the server while offline.')</strong>
-                    </div>
-                </div>
 
                 @if (($securityWatermarkSettings['enabled'] ?? true) && $securityWatermarkLines->isNotEmpty())
                     <div class="exam-security-watermark" id="examSecurityWatermark" aria-hidden="true" style="--watermark-columns: {{ $securityWatermarkLines->count() }}; --watermark-opacity: {{ $securityWatermarkOpacity }};">
@@ -464,7 +460,7 @@
                     }
                 }
                 window.addEventListener('offline',()=>{
-                    setOfflineState(true,'@lang('No internet connection. Your current answer is saved locally and will sync once reconnected.')');
+                    setOfflineState(true,'@lang('Offline')');
                     notify('error','@lang('Internet connection lost. Reconnect to save and continue.')');
                 });
                 window.addEventListener('online',async()=>{
@@ -473,14 +469,14 @@
                     await persistSession(current);
                 });
                 if(!navigator.onLine){
-                    setOfflineState(true,'@lang('No internet connection. Please reconnect to continue saving progress.')');
+                    setOfflineState(true,'@lang('Offline')');
                 }
                 async function persistSession(targetIndex=current){
                     if(!saveUrl||!form||!step()||dragConfirmationPending)return null;
                     sessionSaveLatest=sessionPayload(targetIndex);
                     try{localStorage.setItem(backupKey,JSON.stringify({at:Date.now(),payload:sessionSaveLatest}))}catch(e){}
                     if(!navigator.onLine){
-                        setOfflineState(true,'@lang('No internet connection. Your current answer is backed up locally and will sync once online.')');
+                        setOfflineState(true,'@lang('Offline')');
                         return null;
                     }
                     // Coalesce timer/focus events into one in-flight request. The
@@ -500,12 +496,12 @@
                                     try{localStorage.removeItem(backupKey)}catch(e){}
                                     updateScore(responsePayload.live_score);
                                 }else{
-                                    setOfflineState(true,'@lang('Unable to save progress to server. Please check your internet connection.')');
+                                    setOfflineState(true,'@lang('Sync error')');
                                 }
                             }
                         }catch(error){
                             responsePayload=null;
-                            setOfflineState(true,'@lang('Connection issue while saving progress. Please check your internet and try again.')');
+                            setOfflineState(true,'@lang('Sync error')');
                         }
                         finally{sessionSaveRequest=null}
                         return responsePayload;
