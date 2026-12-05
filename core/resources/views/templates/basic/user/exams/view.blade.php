@@ -7,8 +7,8 @@
         <div class="container">
             <div class="result-page-heading">
                 <div>
-                    <span class="result-kicker">{{ __($exam->category?->name ?? 'Exam') }}</span>
-                    <h1>{{ __($exam->title) }}</h1>
+                    <span class="result-kicker">{{ __(!empty($attendExam->exam_settings['is_custom']) ? 'Custom Practice' : ($exam->category?->name ?? 'Exam')) }}</span>
+                    <h1>{{ __($attendExam->exam_settings['custom_title'] ?? $exam->title) }}</h1>
                     <p>{{ $totalQuestions }} @lang('questions') <span aria-hidden="true">·</span> {{ $attemptTimerLabel }}</p>
                 </div>
                 <a class="btn btn--dark exam-return-link" href="{{ route('user.exam.history') }}"><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Exam History')</span></a>

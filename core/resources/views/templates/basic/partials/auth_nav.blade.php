@@ -47,6 +47,9 @@
                              </div>
                          </li>
                          <li class="dropdown-item">
+                             <a class="dropdown-link" href="{{ route('user.exam.custom') }}">@lang('Custom Exam Builder')</a>
+                         </li>
+                         <li class="dropdown-item">
                              <a class="dropdown-link" href="{{ route('user.exam.history') }}">@lang('Exam History')</a>
                          </li>
                          <li class="dropdown-item">

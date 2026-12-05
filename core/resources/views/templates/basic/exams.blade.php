@@ -3,8 +3,8 @@
 
     <section class="exam-section my-120">
         <div class="container">
-            <div class="exam-filter mb-4">
-                <form action="" class="exam-filter-search">
+            <div class="exam-filter mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <form action="" class="exam-filter-search flex-grow-1">
                     <input class="exam-filter-search-input" name="search" type="text" placeholder="@lang('Search Exam')" value="{{ request()->search }}">
                     <button type="submit" class="exam-filter-search-btn">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -17,6 +17,9 @@
 
                     </button>
                 </form>
+                <a href="{{ route('user.exam.custom') }}" class="btn btn--base">
+                    <i class="las la-sliders-h me-1" aria-hidden="true"></i>@lang('Custom Exam Builder')
+                </a>
             </div>
             <div class="row justify-content-center gy-4">
                 @include('Template::partials.exam_card')

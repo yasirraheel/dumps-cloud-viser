@@ -4,7 +4,11 @@
         <div class="container">
             <div class="topbar">
                 <h5 class="topbar__title mb-0">{{ __($pageTitle) }}</h5>
-                <form class="search-form2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a href="{{ route('user.exam.custom') }}" class="btn btn--base btn--sm">
+                        <i class="las la-sliders-h me-1" aria-hidden="true"></i>@lang('Custom Exam Builder')
+                    </a>
+                    <form class="search-form2">
                     <div class="input-group input--group border--gradient">
                         <input type="text" name="search" class="form-control form--control" value="{{ request()->search }}" placeholder="@lang('Search here')..." id="search" />
                         <button class="input-group-text">
@@ -25,6 +29,7 @@
                         </button>
                     </div>
                 </form>
+                </div>
             </div>
 
             <div class="row gy-4 mb-5">
@@ -87,7 +92,7 @@
                                 <td>
                                     <div>
                                         <span class="fw-bold text--base">
-                                            {{ __($examLog?->exam?->title ?? '') }}
+                                            {{ __($examLog?->exam_settings['custom_title'] ?? $examLog?->exam?->title ?? '') }}
                                         </span>
                                     </div>
                                 </td>

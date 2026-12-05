@@ -70,6 +70,9 @@ Route::middleware('auth')->name('user.')->group(function () {
 
             //Profile setting
             Route::controller('ExamController')->name('exam.')->prefix('exam')->group(function () {
+                Route::get('custom', 'custom')->name('custom');
+                Route::post('custom/preview', 'customPreview')->name('custom.preview')->middleware('throttle:60,1');
+                Route::post('custom/begin', 'customBegin')->name('custom.begin');
                 Route::get('history', 'history')->name('history');
                 Route::get('view/{id}', 'view')->name('view');
                 Route::get('review/{id}/{index?}', 'review')->name('review');

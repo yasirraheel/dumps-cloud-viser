@@ -15,7 +15,7 @@
             'username' => $securityUser?->username ?: $securityIdentity,
             'email' => $securityUser?->email,
             'session_id' => $attendExam->id,
-            'exam_title' => __($exam->title),
+            'exam_title' => __($attendExam->exam_settings['custom_title'] ?? $exam->title),
         ];
         $securityWatermarkLines = collect($securityWatermarkSettings['lines'] ?? [])
             ->map(fn ($line) => \App\Support\ExamWatermarkSettings::render($line, $securityWatermarkValues))
@@ -32,8 +32,8 @@
                 <input type="hidden" name="exam_access_expires" value="{{ $examAccessTokenExpires }}">
                 <header class="exam-flow-header">
                     <div class="exam-flow-heading">
-                        <span class="exam-kicker">{{ __($exam->category?->name ?? 'Exam') }}</span>
-                        <h2>{{ __($exam->title) }}</h2>
+                        <span class="exam-kicker">{{ __(!empty($attendExam->exam_settings['is_custom']) ? 'Custom Practice' : ($exam->category?->name ?? 'Exam')) }}</span>
+                        <h2>{{ __($attendExam->exam_settings['custom_title'] ?? $exam->title) }}</h2>
                     </div>
                     <div class="exam-flow-tools">
                         <span class="badge badge--danger d-none" id="examOfflineBanner" role="status" style="font-size: .78rem; padding: 5px 10px;">

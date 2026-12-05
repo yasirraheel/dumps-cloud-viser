@@ -61,6 +61,7 @@
                             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">@lang('Exams')</a>
                             <ul class="dropdown-menu">
                                 <li><a class="dropdown-item" href="{{ route('exams') }}">@lang('Exams')</a></li>
+                                <li><a class="dropdown-item" href="{{ route('user.exam.custom') }}">@lang('Custom Exam')</a></li>
                                 <li><a class="dropdown-item" href="{{ route('user.exam.history') }}">@lang('Exam History')</a></li>
                             </ul>
                         </li>

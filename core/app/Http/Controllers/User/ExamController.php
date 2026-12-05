@@ -329,6 +329,193 @@ class ExamController extends Controller {
         return to_route('user.exam.take', $attemptId);
     }
 
+    public function custom()
+    {
+        $pageTitle = 'Custom Exam Builder';
+        $user = auth()->user();
+        $hasActiveSubscription = (bool) ($user->plan_id && (!$user->expired_date || $user->expired_date >= now()->format('Y-m-d')));
+        $allowedExams = $this->customAllowedExams($user);
+        $simulationAllowed = (bool) ($user->plan?->allowsSimulation());
+        $simulationSettings = ExamSimulationSettings::current();
+        $examSettings = $this->userDefaultExamSettings($user);
+        if (!$simulationAllowed && ($examSettings['mode'] ?? 'study') === 'simulation') {
+            $examSettings['mode'] = 'study';
+        }
+
+        $historyPools = $this->customHistoryPools($user, $allowedExams);
+        $incorrectPoolCount = count($historyPools['incorrect']);
+        $markedPoolCount = count($historyPools['marked']);
+
+        return view('Template::user.exams.custom', compact(
+            'pageTitle',
+            'allowedExams',
+            'examSettings',
+            'simulationAllowed',
+            'simulationSettings',
+            'incorrectPoolCount',
+            'markedPoolCount',
+            'hasActiveSubscription'
+        ));
+    }
+
+    public function customPreview(Request $request)
+    {
+        $user = auth()->user();
+        if (!$user->plan_id || ($user->expired_date && $user->expired_date < now()->format('Y-m-d'))) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Your active subscription is required to build a custom exam.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'exam_ids' => 'nullable|array',
+            'exam_ids.*' => 'integer',
+            'include_incorrect' => 'nullable|boolean',
+            'include_marked' => 'nullable|boolean',
+            'exclude_correct' => 'nullable|boolean',
+            'keywords' => 'nullable|string|max:500',
+            'question_limit' => 'nullable|string|max:16',
+        ]);
+
+        $pool = $this->buildCustomQuestionPool($user, $validated);
+        $matchedCount = count($pool['question_ids']);
+        $limitRaw = trim((string) ($validated['question_limit'] ?? 'all'));
+        $finalCount = ($limitRaw !== '' && $limitRaw !== 'all' && is_numeric($limitRaw))
+            ? min($matchedCount, max(1, min(500, (int) $limitRaw)))
+            : $matchedCount;
+
+        return response()->json([
+            'ok' => true,
+            'matched_count' => $matchedCount,
+            'final_count' => $finalCount,
+        ]);
+    }
+
+    public function customBegin(Request $request)
+    {
+        $user = auth()->user();
+        if (!$user->plan_id || ($user->expired_date && $user->expired_date < now()->format('Y-m-d'))) {
+            $notify[] = ['error', 'Your active subscription is required to start a custom exam.'];
+            return back()->withNotify($notify);
+        }
+
+        if ($user->exam_limit <= 0) {
+            $notify[] = ['error', 'You do not have enough credit to perform this action.'];
+            return back()->withNotify($notify);
+        }
+
+        $validated = $request->validate([
+            'exam_ids' => 'nullable|array',
+            'exam_ids.*' => 'integer',
+            'include_incorrect' => 'nullable|boolean',
+            'include_marked' => 'nullable|boolean',
+            'exclude_correct' => 'nullable|boolean',
+            'keywords' => 'nullable|string|max:500',
+            'question_limit' => 'nullable|string|max:16',
+            'mode' => 'required|in:study,simulation',
+            'question_order' => 'required|in:original,random',
+            'randomize_options' => 'nullable|boolean',
+            'show_score_live' => 'nullable|boolean',
+            'include_show_answer' => 'nullable|boolean',
+            'timer' => 'required|in:not_timed,ccna_120,90_mins,60_mins,30s_per_q,60s_per_q,90s_per_q',
+        ]);
+
+        if ($validated['mode'] === 'simulation' && !$user->plan?->allowsSimulation()) {
+            $notify[] = ['error', 'Simulation mode is not included in your current plan.'];
+            return back()->withNotify($notify);
+        }
+
+        $pool = $this->buildCustomQuestionPool($user, $validated);
+        $orderedIds = $pool['question_ids'];
+        if (!$orderedIds) {
+            $notify[] = ['error', 'No questions matched your custom exam filters. Try selecting more banks or different keywords.'];
+            return back()->withInput()->withNotify($notify);
+        }
+
+        $primaryExam = $pool['primary_exam'];
+        if (!$primaryExam) {
+            $notify[] = ['error', 'No accessible exam bank was found in your current plan.'];
+            return back()->withNotify($notify);
+        }
+
+        $settings = [
+            'mode' => $validated['mode'],
+            'question_order' => $validated['question_order'],
+            'randomize_options' => $request->boolean('randomize_options'),
+            'show_score_live' => $request->boolean('show_score_live'),
+            'include_show_answer' => $request->boolean('include_show_answer'),
+            'timer' => $validated['timer'],
+            'is_custom' => true,
+            'keywords' => trim((string) ($validated['keywords'] ?? '')),
+        ];
+
+        $limitRaw = trim((string) ($validated['question_limit'] ?? 'all'));
+        $limitCount = ($limitRaw !== '' && $limitRaw !== 'all' && is_numeric($limitRaw))
+            ? max(1, min(500, (int) $limitRaw))
+            : null;
+
+        if ($settings['mode'] === 'simulation') {
+            $simulationSettings = ExamSimulationSettings::current();
+            $settings['question_order'] = $simulationSettings['force_random_questions'] ? 'random' : $validated['question_order'];
+            $settings['randomize_options'] = $simulationSettings['allow_randomize_options']
+                ? $request->boolean('randomize_options')
+                : false;
+            $settings['timer'] = $simulationSettings['timer'];
+            $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
+                ? $request->boolean('include_show_answer')
+                : false;
+            $settings['show_score_live'] = $simulationSettings['allow_live_score']
+                ? $request->boolean('show_score_live')
+                : false;
+        }
+
+        if ($settings['question_order'] === 'random') {
+            $orderedIds = collect($orderedIds)->shuffle()->values()->all();
+        }
+        if ($limitCount !== null && $limitCount < count($orderedIds)) {
+            $orderedIds = array_slice($orderedIds, 0, $limitCount);
+        }
+
+        $settings['custom_title'] = 'Custom Exam (' . count($orderedIds) . ' Qs)';
+
+        $questionOptions = Question::whereIn('id', $orderedIds)
+            ->with(['options' => fn ($query) => $query->active()->orderBy('id')])
+            ->get()->keyBy(fn ($question) => (string) $question->id);
+        $optionOrders = [];
+        foreach ($orderedIds as $questionId) {
+            $optionIds = $questionOptions->get($questionId)?->options->pluck('id')->map(fn ($id) => (int) $id)->all() ?? [];
+            $optionOrders[$questionId] = $settings['randomize_options']
+                ? collect($optionIds)->shuffle()->values()->all()
+                : $optionIds;
+        }
+
+        $seconds = $this->timerSecondsForAttempt($settings['timer'], count($orderedIds), count($orderedIds));
+        $attemptId = DB::transaction(function () use ($user, $primaryExam, $settings, $orderedIds, $optionOrders, $seconds) {
+            $lockedUser = $user->newQuery()->lockForUpdate()->findOrFail($user->id);
+            abort_if($lockedUser->exam_limit <= 0, 422, 'You do not have enough credit to perform this action.');
+
+            $attempt = new AttendExam();
+            $attempt->user_id = $lockedUser->id;
+            $attempt->exam_id = $primaryExam->id;
+            $attempt->start_time = now();
+            $attempt->end_time = null;
+            $attempt->remaining_seconds = $seconds;
+            $attempt->current_question = 0;
+            $attempt->exam_settings = $settings;
+            $attempt->question_order = $orderedIds;
+            $attempt->option_orders = $optionOrders;
+            $attempt->save();
+
+            $lockedUser->exam_limit -= 1;
+            $lockedUser->exam_preferences = collect($settings)->except(['is_custom', 'custom_title', 'keywords'])->all();
+            $lockedUser->save();
+            return $attempt->id;
+        });
+
+        return to_route('user.exam.take', $attemptId);
+    }
+
     public function revealAnswer(Request $request, $id, $index) {
         $attempt = $this->activeAttempt($id);
         $this->validateExamAccess($request, $attempt);
@@ -707,7 +894,7 @@ class ExamController extends Controller {
         $allQuestionIds = $this->attemptQuestionIds($exam, $submitExam);
         $flowQuestionIds = $this->flowQuestionIds($allQuestionIds, $submitExam);
         $flowQuestionIdSet = array_fill_keys($flowQuestionIds, true);
-        $questionsById = $this->questionQuery($exam)->active()->select([
+        $questionsById = $this->questionQuery($exam, $submitExam)->active()->select([
             'id', 'exam_id', 'title', 'question_type', 'answer_data', 'result_option_id', 'sort_order'
         ])->with('options', function ($q) {
             $q->active()->select(['id', 'question_id', 'title']);
@@ -903,7 +1090,7 @@ class ExamController extends Controller {
         if (!$allQuestionIds) {
             return back()->withNotify([['error', 'This exam has no questions available in your current plan.']]);
         }
-        $questionsById = $this->questionQuery($exam)->active()->select([
+        $questionsById = $this->questionQuery($exam, $attendExam)->active()->select([
             'id', 'exam_id', 'title', 'question_type', 'answer_data', 'result_option_id', 'sort_order'
         ])->with('options', function ($q) {
             $q->active()->select(['id', 'question_id', 'title']);
@@ -1104,10 +1291,20 @@ class ExamController extends Controller {
             ->groupBy('exam_attend_id');
 
         $results = $completedAttempts->map(function ($attempt) use ($questionsByExam, $answersByAttempt) {
+            $questions = $this->isCustomAttempt($attempt)
+                ? $this->questionQuery($attempt->exam, $attempt)
+                    ->active()
+                    ->select(['id', 'exam_id', 'question_type', 'answer_data', 'result_option_id', 'sort_order'])
+                    ->with('options', function ($query) {
+                        $query->active()->select(['id', 'question_id']);
+                    })
+                    ->get()
+                    ->values()
+                : $questionsByExam->get($attempt->exam_id, collect());
             $questions = $this->questionsForAttempt(
                 $attempt->exam,
                 $attempt,
-                $questionsByExam->get($attempt->exam_id, collect())
+                $questions
             );
             $answers = $answersByAttempt->get($attempt->id, collect());
 
@@ -1172,8 +1369,43 @@ class ExamController extends Controller {
             ->all();
     }
 
+    private function isCustomAttempt(?AttendExam $attempt): bool
+    {
+        return !empty($attempt?->exam_settings['is_custom']);
+    }
+
     private function attemptQuestionIds(Exam $exam, AttendExam $attempt, bool $enforceCurrentPlan = true): array
     {
+        if ($this->isCustomAttempt($attempt)) {
+            $savedOrder = array_values(array_unique(array_filter(
+                array_map('strval', (array) ($attempt->question_order ?? [])),
+                fn ($id) => $id !== '' && is_numeric($id)
+            )));
+            if (!$savedOrder) {
+                return [];
+            }
+
+            $activeQuestions = Question::query()
+                ->whereIn('id', array_map('intval', $savedOrder))
+                ->active()
+                ->get(['id', 'exam_id'])
+                ->keyBy(fn ($q) => (string) $q->id);
+
+            $plan = $enforceCurrentPlan ? auth()->user()?->plan : null;
+            $allowedExamIds = $plan ? array_fill_keys($plan->accessExamIds(), true) : null;
+
+            return array_values(array_filter($savedOrder, function ($id) use ($activeQuestions, $allowedExamIds) {
+                $question = $activeQuestions->get($id);
+                if (!$question) {
+                    return false;
+                }
+                if ($allowedExamIds !== null && !isset($allowedExamIds[(int) $question->exam_id])) {
+                    return false;
+                }
+                return true;
+            }));
+        }
+
         $questionIds = $this->orderedQuestionIds($exam);
         if ($enforceCurrentPlan) {
             $plan = auth()->user()?->plan;
@@ -1221,8 +1453,17 @@ class ExamController extends Controller {
         return array_slice($questionIds, 0, $limit);
     }
 
-    private function questionQuery(Exam $exam)
+    private function questionQuery(Exam $exam, ?AttendExam $attempt = null)
     {
+        if ($attempt && $this->isCustomAttempt($attempt)) {
+            $ids = array_values(array_filter(array_map('intval', (array) ($attempt->question_order ?? []))));
+            $query = Question::query()->whereIn('id', $ids ?: [0]);
+            if ($ids) {
+                $query->orderByRaw('FIELD(id, ' . implode(',', $ids) . ')');
+            }
+            return $query;
+        }
+
         if (!$exam->isAggregate()) {
             return $exam->questions();
         }
@@ -1567,7 +1808,7 @@ class ExamController extends Controller {
             : (($attemptSettings['timer'] ?? null) === 'legacy_duration'
                 ? (int) $exam->duration . ' minutes'
                 : $this->timerLabel($attemptSettings, count($questionIds), $availableQuestionCount));
-        $questionsById = $this->questionQuery($exam)
+        $questionsById = $this->questionQuery($exam, $attendExam)
             ->active()
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -1787,5 +2028,272 @@ class ExamController extends Controller {
             'securityWatermarkSettings',
             'showAnswers'
         ));
+    }
+
+    private function customAllowedExams($user)
+    {
+        $plan = $user?->plan;
+        if (!$plan) {
+            return collect();
+        }
+
+        return Exam::query()
+            ->active()
+            ->running()
+            ->whereNotIn('exam_type', ['category_all', 'labs', 'duplicate_bank'])
+            ->whereIn('id', $plan->accessExamIds() ?: [0])
+            ->with('category')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn ($exam) => $plan->allowsExam($exam))
+            ->values();
+    }
+
+    private function customHistoryPools($user, $allowedExams): array
+    {
+        $allowedExamIds = $allowedExams->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (!$allowedExamIds || !$user) {
+            return ['incorrect' => [], 'marked' => [], 'correct' => []];
+        }
+
+        $attempts = AttendExam::query()
+            ->where('user_id', $user->id)
+            ->where('is_submit', Status::YES)
+            ->with('exam')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        $incorrect = [];
+        $marked = [];
+        $correct = [];
+
+        foreach ($attempts as $attempt) {
+            if (!$attempt->exam) {
+                continue;
+            }
+            $allIds = $this->attemptQuestionIds($attempt->exam, $attempt, true);
+            if (!$allIds) {
+                continue;
+            }
+
+            $flaggedSet = array_fill_keys(array_map('intval', (array) ($attempt->flagged_questions ?? [])), true);
+            foreach ($allIds as $idx => $qId) {
+                if (isset($flaggedSet[$idx])) {
+                    $marked[(string) $qId] = true;
+                }
+            }
+
+            $questionsById = Question::query()
+                ->whereIn('id', array_map('intval', $allIds))
+                ->whereIn('exam_id', $allowedExamIds)
+                ->active()
+                ->select(['id', 'exam_id', 'question_type', 'answer_data', 'result_option_id', 'sort_order'])
+                ->with('options', fn ($q) => $q->active()->select(['id', 'question_id']))
+                ->get()
+                ->keyBy(fn ($q) => (string) $q->id);
+
+            $questions = collect($allIds)->map(fn ($id) => $questionsById->get((string) $id))->filter()->values();
+            if ($questions->isEmpty()) {
+                continue;
+            }
+
+            $scoreData = $this->scoreStoredAttempt(
+                $questions,
+                $attempt->examAnswer()->get(),
+                array_map('intval', (array) ($attempt->committed_questions ?? [])),
+                (float) $attempt->exam->pass_percentage
+            );
+
+            foreach ($scoreData['question_results'] ?? [] as $qId => $result) {
+                if (!empty($result['answered'])) {
+                    if (!empty($result['is_correct'])) {
+                        $correct[(string) $qId] = true;
+                    } else {
+                        $incorrect[(string) $qId] = true;
+                    }
+                }
+            }
+        }
+
+        return [
+            'incorrect' => array_keys($incorrect),
+            'marked' => array_keys($marked),
+            'correct' => array_keys($correct),
+        ];
+    }
+
+    private function buildCustomQuestionPool($user, array $filters): array
+    {
+        $allowedExams = $this->customAllowedExams($user);
+        if ($allowedExams->isEmpty()) {
+            return ['question_ids' => [], 'primary_exam' => null];
+        }
+
+        $plan = $user->plan;
+        $allowedMap = $allowedExams->keyBy(fn ($exam) => (int) $exam->id);
+        $selectedExamIds = array_values(array_filter(
+            array_map('intval', (array) ($filters['exam_ids'] ?? [])),
+            fn ($id) => $allowedMap->has($id)
+        ));
+
+        $includeIncorrect = !empty($filters['include_incorrect']);
+        $includeMarked = !empty($filters['include_marked']);
+        $excludeCorrect = !empty($filters['exclude_correct']);
+        $keywordsRaw = trim((string) ($filters['keywords'] ?? ''));
+
+        $candidateIds = [];
+        $historyPools = ($includeIncorrect || $includeMarked || $excludeCorrect)
+            ? $this->customHistoryPools($user, $allowedExams)
+            : ['incorrect' => [], 'marked' => [], 'correct' => []];
+
+        if ($selectedExamIds) {
+            foreach ($selectedExamIds as $examId) {
+                $exam = $allowedMap->get($examId);
+                if (!$exam) {
+                    continue;
+                }
+                $ids = $this->questionIdsForPlan($exam, $this->orderedQuestionIds($exam), $plan);
+                foreach ($ids as $id) {
+                    $candidateIds[(string) $id] = true;
+                }
+            }
+        }
+
+        if ($includeIncorrect) {
+            foreach ($historyPools['incorrect'] as $id) {
+                $candidateIds[(string) $id] = true;
+            }
+        }
+
+        if ($includeMarked) {
+            foreach ($historyPools['marked'] as $id) {
+                $candidateIds[(string) $id] = true;
+            }
+        }
+
+        // If user entered keywords without picking specific banks/pools, search across all allowed banks.
+        if (!$selectedExamIds && !$includeIncorrect && !$includeMarked && $keywordsRaw !== '') {
+            foreach ($allowedExams as $exam) {
+                $ids = $this->questionIdsForPlan($exam, $this->orderedQuestionIds($exam), $plan);
+                foreach ($ids as $id) {
+                    $candidateIds[(string) $id] = true;
+                }
+            }
+        }
+
+        if (!$candidateIds) {
+            return ['question_ids' => [], 'primary_exam' => $allowedExams->first()];
+        }
+
+        $orderedCandidateIds = array_map('intval', array_keys($candidateIds));
+        $questions = Question::query()
+            ->whereIn('id', $orderedCandidateIds)
+            ->active()
+            ->with(['options' => fn ($q) => $q->active()->select(['id', 'question_id', 'title'])])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'exam_id', 'title', 'sort_order']);
+
+        $keywordGroups = $this->parseKeywordGroups($keywordsRaw);
+        $correctSet = $excludeCorrect ? array_fill_keys($historyPools['correct'], true) : [];
+        $seenKeys = [];
+        $finalIds = [];
+        $matchedExamIds = [];
+
+        foreach ($questions as $question) {
+            $qId = (string) $question->id;
+            if ($excludeCorrect && isset($correctSet[$qId])) {
+                continue;
+            }
+
+            if ($keywordGroups && !$this->questionMatchesKeywordGroups($question, $keywordGroups)) {
+                continue;
+            }
+
+            $dedupKey = $this->customQuestionDedupKey($question);
+            if (isset($seenKeys[$dedupKey])) {
+                continue;
+            }
+            $seenKeys[$dedupKey] = true;
+            $finalIds[] = $qId;
+            $matchedExamIds[(int) $question->exam_id] = true;
+        }
+
+        $primaryExam = count($matchedExamIds) === 1
+            ? $allowedMap->get(array_key_first($matchedExamIds))
+            : ($selectedExamIds ? $allowedMap->get($selectedExamIds[0]) : $allowedExams->first());
+
+        return [
+            'question_ids' => $finalIds,
+            'primary_exam' => $primaryExam ?: $allowedExams->first(),
+        ];
+    }
+
+    private function parseKeywordGroups(string $query): array
+    {
+        if (trim($query) === '') {
+            return [];
+        }
+
+        $rawGroups = preg_split('/[,;\r\n]+/', mb_strtolower($query)) ?: [];
+        $groups = [];
+        foreach ($rawGroups as $group) {
+            $normalized = $this->normalizeSearchText($group);
+            if ($normalized !== '') {
+                $terms = array_values(array_filter(explode(' ', $normalized)));
+                if ($terms) {
+                    $groups[] = $terms;
+                }
+            }
+        }
+
+        return $groups;
+    }
+
+    private function questionMatchesKeywordGroups(Question $question, array $groups): bool
+    {
+        $parts = [
+            (string) $question->id,
+            strip_tags((string) $question->title),
+        ];
+        foreach ($question->options as $option) {
+            $parts[] = strip_tags((string) $option->title);
+        }
+        $haystack = $this->normalizeSearchText(implode(' ', $parts));
+        if ($haystack === '') {
+            return false;
+        }
+
+        foreach ($groups as $terms) {
+            $allTermsMatch = true;
+            foreach ($terms as $term) {
+                $escaped = preg_quote($term, '/');
+                if (!preg_match('/(?:^| )' . $escaped . '(?: |$)/u', $haystack)) {
+                    $allTermsMatch = false;
+                    break;
+                }
+            }
+            if ($allTermsMatch) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function customQuestionDedupKey(Question $question): string
+    {
+        $prompt = preg_replace('/\bchoose\s+(one|two|all)\s+answers?\b/i', ' ', strip_tags((string) $question->title));
+        $normalized = $this->normalizeSearchText((string) $prompt);
+        return $normalized !== '' ? 'prompt:' . $normalized : 'id:' . $question->id;
+    }
+
+    private function normalizeSearchText(string $value): string
+    {
+        $value = mb_strtolower(strip_tags($value));
+        $value = preg_replace('/[^a-z0-9]+/u', ' ', $value) ?? '';
+        return trim(preg_replace('/\s+/u', ' ', $value) ?? '');
     }
 }
