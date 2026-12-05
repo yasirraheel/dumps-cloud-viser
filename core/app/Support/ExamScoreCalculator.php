@@ -29,7 +29,7 @@ class ExamScoreCalculator
             if ($type === 'drag_drop') {
                 $correctMatches = self::toArray($data['correctMatches'] ?? []);
                 $isAnswered = count($userData) > 0;
-                $isCorrect = !empty($committed[$index]) && self::dragDropIsCorrect($data, $userData);
+                $isCorrect = $isAnswered && self::dragDropIsCorrect($data, $userData);
             } else {
                 $correctOptionIds = self::correctOptionIds($question, $data, $type);
                 $isAnswered = count($submittedOptionIds) > 0;

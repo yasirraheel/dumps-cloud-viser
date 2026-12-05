@@ -150,6 +150,12 @@ class ExamController extends Controller {
                 $answeredIndexes[] = $index;
             }
         }
+        $sessionAttempted = array_values(array_unique(array_merge(
+            $sessionAttempted,
+            $answeredIndexes,
+            $sessionCommitted
+        )));
+        sort($sessionAttempted);
         $question          = $this->loadQuestionForAttempt($exam, $flowQuestionIds[$sessionIndex], $attendExam);
         $savedAnswer       = $sessionAnswers[(string) $question->id] ?? $sessionAnswers[$question->id] ?? null;
         $savedDragData     = $sessionAnswerData[(string) $question->id] ?? $sessionAnswerData[$question->id] ?? [];
@@ -1641,7 +1647,8 @@ class ExamController extends Controller {
         $sessionAnswers = (array) ($attempt->session_answers ?? []);
         $sessionAnswerData = (array) ($attempt->session_answer_data ?? []);
         $answeredCount = 0;
-        foreach ($flowQuestionIds as $questionId) {
+        $answeredFlowIndices = [];
+        foreach ($flowQuestionIds as $flowIdx => $questionId) {
             $hasChoice = array_key_exists($questionId, $sessionAnswers)
                 && (is_array($sessionAnswers[$questionId])
                     ? count($sessionAnswers[$questionId]) > 0
@@ -1649,6 +1656,7 @@ class ExamController extends Controller {
             $hasDragAnswer = !empty($sessionAnswerData[$questionId] ?? []);
             if ($hasChoice || $hasDragAnswer) {
                 $answeredCount++;
+                $answeredFlowIndices[] = $flowIdx;
             }
         }
         $totalQuestions = (int) $score['total_questions'];
@@ -1659,6 +1667,11 @@ class ExamController extends Controller {
         if (!$attemptedQuestions && $currentIndex > 0) {
             $attemptedQuestions = range(0, $currentIndex - 1);
         }
+        $attemptedQuestions = array_values(array_unique(array_merge(
+            $attemptedQuestions,
+            $answeredFlowIndices,
+            $committedFlow
+        )));
         $progressPercentage = $totalQuestions > 0
             ? round((count($attemptedQuestions) / $totalQuestions) * 100, 2)
             : 0.0;
