@@ -1560,7 +1560,7 @@ class ExamController extends Controller {
 
     private function loadQuestionForAttempt(Exam $exam, string $questionId, AttendExam $attempt): Question
     {
-        $question = $this->loadQuestionById($exam, $questionId);
+        $question = $this->loadQuestionById($exam, $questionId, $attempt);
         $order = (array) (($attempt->option_orders ?? [])[$questionId] ?? []);
         if ($order) {
             $positions = array_flip(array_map('intval', $order));
@@ -1573,7 +1573,7 @@ class ExamController extends Controller {
 
     private function liveScoreForAttempt(Exam $exam, AttendExam $attempt, array $allQuestionIds, array $flowQuestionIds, bool $includeQuestionResults = false): array
     {
-        $questions = $this->questionQuery($exam)->active()
+        $questions = $this->questionQuery($exam, $attempt)->active()
             ->orderBy('sort_order')->orderBy('id')
             ->select(['id', 'exam_id', 'title', 'question_type', 'answer_data', 'result_option_id', 'sort_order'])
             ->with('options', fn ($query) => $query->active()->select(['id', 'question_id', 'title']))
@@ -1722,9 +1722,9 @@ class ExamController extends Controller {
         return $merged;
     }
 
-    private function loadQuestionById(Exam $exam, string $questionId)
+    private function loadQuestionById(Exam $exam, string $questionId, ?AttendExam $attempt = null)
     {
-        return $this->questionQuery($exam)
+        return $this->questionQuery($exam, $attempt)
             ->active()
             ->whereKey($questionId)
             ->select([
