@@ -107,19 +107,36 @@
                                         <small class="text--white exam-settings-note">@lang('Separate OR groups with commas, semicolons, or new lines. Words inside one group must all match as whole words. If no bank is checked, keywords search across all allowed banks.')</small>
                                     </div>
 
+                                    @php
+                                        $limitOptions = [
+                                            'all' => __('All matched questions'),
+                                            '10'  => __('Up to 10 questions'),
+                                            '25'  => __('Up to 25 questions'),
+                                            '50'  => __('Up to 50 questions'),
+                                            '75'  => __('Up to 75 questions'),
+                                            '100' => __('Up to 100 questions'),
+                                            '120' => __('Up to 120 questions'),
+                                        ];
+                                        $selectedLimit = (string) old('question_limit', 'all');
+                                        $selectedLimitLabel = $limitOptions[$selectedLimit] ?? $limitOptions['all'];
+                                    @endphp
                                     <div class="mb-4">
-                                        <label class="form--label" for="questionLimitInput">@lang('4. Question Count Limit')</label>
+                                        <label class="form--label" for="questionLimitLabel">@lang('4. Question Count Limit')</label>
+                                        <input type="hidden" name="question_limit" id="questionLimitValue" value="{{ $selectedLimit }}">
                                         <div class="row g-2 align-items-center">
                                             <div class="col-12 col-md-5">
-                                                <select class="form--control custom-filter-input" name="question_limit" id="questionLimitInput">
-                                                    <option value="all" @selected(old('question_limit', 'all') === 'all')>@lang('All matched questions')</option>
-                                                    <option value="10" @selected(old('question_limit') === '10')>@lang('Up to 10 questions')</option>
-                                                    <option value="25" @selected(old('question_limit') === '25')>@lang('Up to 25 questions')</option>
-                                                    <option value="50" @selected(old('question_limit') === '50')>@lang('Up to 50 questions')</option>
-                                                    <option value="75" @selected(old('question_limit') === '75')>@lang('Up to 75 questions')</option>
-                                                    <option value="100" @selected(old('question_limit') === '100')>@lang('Up to 100 questions')</option>
-                                                    <option value="120" @selected(old('question_limit') === '120')>@lang('Up to 120 questions')</option>
-                                                </select>
+                                                <div class="retake-action">
+                                                    <button type="button" class="btn form--control sm-style retake-menu-trigger text-start justify-content-start w-100" id="questionLimitTrigger" data-menu-align="start" aria-expanded="false" aria-controls="questionLimitMenu">
+                                                        <span id="questionLimitLabel">{{ $selectedLimitLabel }}</span><i class="las la-angle-down" aria-hidden="true"></i>
+                                                    </button>
+                                                    <div class="dropdown-menu retake-menu" id="questionLimitMenu" hidden>
+                                                        @foreach ($limitOptions as $optVal => $optLabel)
+                                                            <button type="button" class="dropdown-item {{ $selectedLimit === (string) $optVal ? 'text--base' : '' }}" data-limit-value="{{ $optVal }}" data-limit-label="{{ $optLabel }}">
+                                                                <i class="las la-list-ol" aria-hidden="true"></i><span>{{ $optLabel }}</span>
+                                                            </button>
+                                                        @endforeach
+                                                    </div>
+                                                </div>
                                             </div>
                                             <div class="col-12 col-md-7">
                                                 <small class="text--white exam-settings-note" id="customPreviewSummary">@lang('Select banks, pools, or enter keywords to preview matching questions.')</small>
@@ -222,6 +239,10 @@
             const timerLabel = document.getElementById('timerLabel');
             const timerTrigger = document.getElementById('timerTrigger');
             const timerMenu = document.getElementById('examTimerMenu');
+            const limitValue = document.getElementById('questionLimitValue');
+            const limitLabel = document.getElementById('questionLimitLabel');
+            const limitTrigger = document.getElementById('questionLimitTrigger');
+            const limitMenu = document.getElementById('questionLimitMenu');
             const randomizeQuestions = document.getElementById('randomizeQuestions');
             const questionOrder = document.getElementById('questionOrder');
             const randomizeOptions = document.getElementById('randomizeOptions');
@@ -345,6 +366,20 @@
                 if (input.tagName === 'TEXTAREA' || input.tagName === 'INPUT' && input.type === 'text') {
                     input.addEventListener('input', queuePreview);
                 }
+            });
+
+            limitMenu?.querySelectorAll('[data-limit-value]').forEach((option) => {
+                option.addEventListener('click', () => {
+                    if (limitValue && limitLabel) {
+                        limitValue.value = option.dataset.limitValue;
+                        limitLabel.textContent = option.dataset.limitLabel;
+                        limitMenu.querySelectorAll('.dropdown-item').forEach((item) => item.classList.remove('text--base'));
+                        option.classList.add('text--base');
+                    }
+                    limitMenu.hidden = true;
+                    limitTrigger?.setAttribute('aria-expanded', 'false');
+                    queuePreview();
+                });
             });
 
             selectAllBtn?.addEventListener('click', () => {
