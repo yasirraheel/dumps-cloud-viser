@@ -5,8 +5,8 @@
             <div class="topbar">
                 <h5 class="topbar__title mb-0">{{ __($pageTitle) }}</h5>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <a href="{{ route('user.exam.custom') }}" class="btn btn--base btn--sm">
-                        <i class="las la-sliders-h me-1" aria-hidden="true"></i>@lang('Custom Exam Builder')
+                    <a href="{{ route('user.exam.custom') }}" class="btn btn--base btn--sm d-inline-flex align-items-center justify-content-center gap-2">
+                        <i class="las la-sliders-h lh-1" aria-hidden="true"></i><span>@lang('Custom Exam Builder')</span>
                     </a>
                     <form class="search-form2">
                     <div class="input-group input--group border--gradient">

@@ -205,7 +205,7 @@
 
                                 <div class="card-footer d-flex flex-column flex-sm-row justify-content-end gap-2 px-3 pb-3 pt-2">
                                     <a href="{{ route('exams') }}" class="btn btn--dark">@lang('Cancel')</a>
-                                    <button type="submit" class="btn btn--base" id="startCustomExamBtn">@lang('Start Custom Exam') <i class="las la-arrow-right" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn--base d-inline-flex align-items-center justify-content-center gap-2" id="startCustomExamBtn"><span>@lang('Start Custom Exam')</span><i class="las la-arrow-right lh-1" aria-hidden="true"></i></button>
                                 </div>
                             </form>
                         @endif

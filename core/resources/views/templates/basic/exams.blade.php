@@ -17,8 +17,8 @@
 
                     </button>
                 </form>
-                <a href="{{ route('user.exam.custom') }}" class="btn btn--base">
-                    <i class="las la-sliders-h me-1" aria-hidden="true"></i>@lang('Custom Exam Builder')
+                <a href="{{ route('user.exam.custom') }}" class="btn btn--base d-inline-flex align-items-center justify-content-center gap-2">
+                    <i class="las la-sliders-h lh-1" aria-hidden="true"></i><span>@lang('Custom Exam Builder')</span>
                 </a>
             </div>
             <div class="row justify-content-center gy-4">
