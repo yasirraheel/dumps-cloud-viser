@@ -337,7 +337,7 @@ class ExamController extends Controller {
         $allowedExams = $this->customAllowedExams($user);
         $simulationAllowed = (bool) ($user->plan?->allowsSimulation());
         $simulationSettings = ExamSimulationSettings::current();
-        $examSettings = $this->userDefaultExamSettings($user);
+        $examSettings = array_merge($this->defaultExamSettings(), (array) ($user->exam_preferences ?? []));
         if (!$simulationAllowed && ($examSettings['mode'] ?? 'study') === 'simulation') {
             $examSettings['mode'] = 'study';
         }
