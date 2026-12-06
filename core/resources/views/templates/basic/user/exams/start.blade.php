@@ -285,9 +285,9 @@
                 const dragConfirmUrl='{{ route('user.exam.drag-drop.confirm', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const saveUrl='{{ route('user.exam.session.save', $attendExam->id, false) }}';
                 const securityEventUrl='{{ route('user.exam.security.event', $attendExam->id, false) }}';
-                const csrfToken=document.querySelector('meta[name="csrf-token"]')?.content||'{{ csrf_token() }}';
-                const examAccessToken=@json($examAccessToken);
-                const examAccessExpires=@json($examAccessTokenExpires);
+                let csrfToken=document.querySelector('meta[name="csrf-token"]')?.content||'{{ csrf_token() }}';
+                let examAccessToken=@json($examAccessToken);
+                let examAccessExpires=@json($examAccessTokenExpires);
                 const examSecurityEnabled=Boolean(@json($examSecurityEnabled));
                 const examAccessHeaders=(extra={})=>({'X-Exam-Access':examAccessToken,'X-Exam-Access-Expires':String(examAccessExpires),...extra});
                 let current=Number(@json($sessionIndex))||0;
@@ -490,9 +490,17 @@
                                 const payloadToSave=sessionSaveLatest;
                                 sessionSaveLatest=null;
                                 const {response,payload}=await fetchJsonWithTimeout(saveUrl,{method:'POST',keepalive:true,headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'Cache-Control':'no-cache'}),body:JSON.stringify(payloadToSave)},12000);
+                                if(response.status===403||response.status===419){
+                                    setOfflineState(true,'@lang('Session refreshed')');
+                                    window.location.reload();
+                                    return null;
+                                }
                                 responsePayload=response.ok?payload:null;
                                 if(responsePayload?.success){
                                     setOfflineState(false);
+                                    if(responsePayload.exam_access_token)examAccessToken=responsePayload.exam_access_token;
+                                    if(responsePayload.exam_access_expires)examAccessExpires=responsePayload.exam_access_expires;
+                                    if(responsePayload.csrf_token)csrfToken=responsePayload.csrf_token;
                                     try{localStorage.removeItem(backupKey)}catch(e){}
                                     updateScore(responsePayload.live_score);
                                 }else{
@@ -979,6 +987,10 @@
                         }
                         await waitForScorePaint();
                         const {response,payload}=await fetchJsonWithTimeout(questionUrl.replace('__INDEX__',String(index)),{headers:examAccessHeaders({Accept:'application/json','X-Requested-With':'XMLHttpRequest','Cache-Control':'no-cache'})},12000);
+                        if(response.status===403||response.status===419){
+                            window.location.reload();
+                            return;
+                        }
                         if(!response.ok)throw new Error('Question request failed');
                         setOfflineState(false);
                         container.innerHTML=payload.html;current=index;
@@ -1102,6 +1114,9 @@
                 window.addEventListener('pagehide',()=>{
                     if(!submitting&&!submittedByTimer)persistSession();
                 });
+                window.addEventListener('beforeunload',()=>{
+                    if(!submitting&&!submittedByTimer)persistSession();
+                });
                 resumeFromSecurityOverlay?.addEventListener('click',async()=>{
                     hideSecurityOverlay();
                     await handlePauseAction(false);
@@ -1135,7 +1150,7 @@
                 submitConfirmation?.querySelectorAll('[data-submit-confirmation-cancel]').forEach(button=>button.addEventListener('click',hideSubmitConfirmation));
                 confirmSubmitButton?.addEventListener('click',submitExam);
                 form?.addEventListener('submit',async event=>{if(submittedByTimer){attemptedIndexes.add(current);showActionLoader('@lang('Submitting exam')','@lang('Your answers are being submitted.')');return}event.preventDefault();if(submitting)return;showSubmitConfirmation()});
-                function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%30===0&&!step()?.querySelector('.drag-question'))persistSession()}
+                function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%15===0)persistSession()}
                 bindCurrent();renderClock();updatePauseDialog();if(timerPaused)persistSession();if(secondsRemaining!==null&&secondsRemaining!==undefined){tick();setInterval(tick,1000)}
                 if(revealed.has(current))revealCurrent(false);
             })();

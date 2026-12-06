@@ -182,7 +182,7 @@ class ExamController extends Controller {
 
     private function examAccessCredentials(AttendExam $attempt): array
     {
-        $expires = now()->addHours(4)->timestamp;
+        $expires = now()->addHours(24)->timestamp;
         $payload = implode('|', [$attempt->id, $attempt->user_id, $expires]);
 
         return [$this->signExamAccessPayload($payload), $expires];
@@ -202,7 +202,7 @@ class ExamController extends Controller {
 
         abort_unless(
             $expires >= $now
-            && $expires <= $now + (4 * 60 * 60) + 30
+            && $expires <= $now + (24 * 60 * 60) + 30
             && $token !== ''
             && hash_equals($this->signExamAccessPayload($payload), $token),
             403,
@@ -778,11 +778,16 @@ class ExamController extends Controller {
         $attendExam->updated_at         = now();
         $attendExam->save();
 
+        [$freshAccessToken, $freshAccessExpires] = $this->examAccessCredentials($attendExam);
+
         return response()->json([
             'success' => true,
             'remaining_seconds' => $attendExam->remaining_seconds,
             'live_score' => $this->liveScoreForAttempt($exam, $attendExam, $allQuestionIds, $questionIds),
             'saved_at' => $attendExam->updated_at?->toIso8601String(),
+            'exam_access_token' => $freshAccessToken,
+            'exam_access_expires' => $freshAccessExpires,
+            'csrf_token' => csrf_token(),
         ]);
     }
 
