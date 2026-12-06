@@ -9433,6 +9433,17 @@ html:has(.exam-take-page) {
   padding-top:3px;
   white-space:pre-wrap
 }
+.exam-option-text--cli {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+  font-size:.92em;
+  line-height:1.5;
+  background:hsl(var(--black)/.28);
+  border:1px solid hsl(var(--border-color));
+  border-radius:6px;
+  padding:8px 12px;
+  display:block;
+  width:100%
+}
 .exam-exhibit {
   background:hsl(var(--black)/.15);
   border-radius:8px;
