@@ -5910,12 +5910,24 @@ input[type=number] {
     border-radius: 12px;
     overflow: hidden;
     height: 100%;
+    display: flex;
+    flex-direction: column;
 }
 
 .exam-view-title {
     margin-bottom: 8px;
     font-family: var(--body-font);
     font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.exam-view-title a {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .exam-view-desc {
@@ -5925,6 +5937,13 @@ input[type=number] {
 
 .exam-view-body {
     padding: 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+}
+
+.exam-view-body > .flex-between {
+    margin-top: auto;
 }
 
 .exam-start-link {

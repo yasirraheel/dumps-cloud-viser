@@ -20,7 +20,7 @@
                     <span class="value">{{ getAmount($exam->pass_percentage) }}% @lang('Pass Mark')</span>
                 </div>
                 <h5 class="exam-view-title">
-                    <a href="{{ $examUrl }}">{{ __($exam->title) }}</a>
+                    <a href="{{ $examUrl }}" title="{{ __($exam->title) }}">{{ __($exam->title) }}</a>
                 </h5>
                 <div class="flex-between">
                     <span class="exam-view-category">{{ __($exam?->category?->name ?? '') }}</span>
