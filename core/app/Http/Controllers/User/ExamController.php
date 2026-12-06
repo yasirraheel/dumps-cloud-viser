@@ -1206,18 +1206,23 @@ class ExamController extends Controller {
         $pageTitle = 'Exam History';
         $examLogs  = AttendExam::where('user_id', $user->id)->with('exam')->searchable(['exam:title'])->latest()->paginate(getPaginate());
 
-        $examIds = $examLogs->getCollection()->pluck('exam_id')->filter()->unique()->values();
         $attemptIds = $examLogs->getCollection()->pluck('id');
-        $questionsByExam = Question::active()
-            ->whereIn('exam_id', $examIds)
-            ->select(['id', 'exam_id', 'question_type', 'answer_data', 'result_option_id', 'sort_order'])
-            ->with('options', function ($query) {
-                $query->active()->select(['id', 'question_id']);
-            })
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get()
-            ->groupBy('exam_id');
+        $questionsByExam = collect();
+        foreach ($examLogs->getCollection()->pluck('exam')->filter()->unique('id') as $exam) {
+            $questionsByExam->put(
+                $exam->id,
+                $this->questionQuery($exam)
+                    ->active()
+                    ->select(['id', 'exam_id', 'question_type', 'answer_data', 'result_option_id', 'sort_order'])
+                    ->with('options', function ($query) {
+                        $query->active()->select(['id', 'question_id']);
+                    })
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get()
+                    ->values()
+            );
+        }
         $answersByAttempt = ExamAnswer::whereIn('exam_attend_id', $attemptIds)->get()->groupBy('exam_attend_id');
 
         foreach ($examLogs as $examLog) {
