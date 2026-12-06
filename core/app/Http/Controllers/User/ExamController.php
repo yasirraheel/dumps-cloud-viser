@@ -2004,10 +2004,9 @@ class ExamController extends Controller {
             $attendExam = new AttendExam();
             $attendExam->user_id = $user->id;
             $attendExam->exam_id = $exam->id;
-            $attendExam->total_mark = $allowedLabCount;
             $attendExam->is_submit = Status::NO;
             $attendExam->start_time = now();
-            $attendExam->current_question_index = 0;
+            $attendExam->current_question = 0;
             $attendExam->exam_settings = [
                 'mode' => 'study',
                 'timer' => 'not_timed',
