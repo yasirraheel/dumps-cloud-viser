@@ -714,7 +714,11 @@
                 for (let i = index + 1; i < labs.length; i++) { if (!labs[i].locked) { hasNext = true; break; } }
                 nextBtn.classList.toggle('d-none', !hasNext);
                 exitBtn.classList.toggle('d-none', hasNext);
-                markReviewBtn.classList.toggle('active', reviewSet.has(index));
+                const isMarked = reviewSet.has(index);
+                markReviewBtn.classList.toggle('active', isMarked);
+                markReviewBtn.innerHTML = isMarked
+                    ? '<i class="las la-flag" aria-hidden="true"></i> @lang("Remove Review Mark")'
+                    : '<i class="las la-flag" aria-hidden="true"></i> @lang("Mark for Review")';
 
                 navGrid.querySelectorAll('[data-lab-go]').forEach(btn => {
                     const idx = parseInt(btn.getAttribute('data-lab-go'), 10);
