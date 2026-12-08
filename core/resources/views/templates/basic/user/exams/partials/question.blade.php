@@ -134,7 +134,7 @@
                 @php
                     $optionTitle = preg_replace('/^\s*[A-Z](?:[\.\)\:\-])\s*/i', '', (string) $option->title);
                     $displayOptionTitle = $optionTitle;
-                    $isCliOption = preg_match('/^\s*(?:[\w.-]+(?:\([^)]*\))?[>#]|enable(?:\s+(?:secret|password)\b|\s*$)|line\s+(?:con(?:sole)?|vty)\b|interface\b|router\b|ip\s+(?:access-list|route|address|default-gateway)\b|switchport\b|crypto\b|hostname\b|username\b|service\b|no\s+\S)/i', $optionTitle)
+                    $isCliOption = preg_match('/^\s*(?:[\w.-]+(?:\([^)]*\))?[>#]|enable(?:\s+(?:secret|password)\b|\s*$)|line\s+(?:con(?:sole)?|vty)\b|interface\s+\S|router\s+\S|ip\s+(?:access-list|route|address|default-gateway)\b|switchport\s+\S|crypto\s+\S|hostname\s+\S|username\s+\S|service\s+\S|no\s+\S)/i', $optionTitle)
                         || preg_match('/\bgateway of last resort\b|\b[A-Z](?:\s+(?:E[12]|IA|EX))?\*?\s+\d{1,3}(?:\.\d{1,3}){3}\/\d+\b/i', $optionTitle);
                     if ($isCliOption) {
                         $displayOptionTitle = preg_replace('/\s*,\s+(?=(?:permit|deny|remark|ip\s+|ipv6\s+|access-class|interface|line|router|network|neighbor|switchport|spanning-tree|channel-group|encapsulation|standby|crypto|service|username|password|login|transport|exec-timeout|logging|no\s+|exit\b|end\b|shutdown\b|do\s+|show\s+))/i', "\n", trim($displayOptionTitle));
