@@ -133,9 +133,7 @@
                                                 <div class="exam-image-toolbar">
                                                     <strong class="exam-image-title">@lang('Original Source')</strong>
                                                 </div>
-                                                <div class="exam-image-stage">
-                                                    <img id="labSourceImg" src="" alt="@lang('Original source')" style="max-width:100%;height:auto;display:block;">
-                                                </div>
+                                                <div class="exam-image-stage" id="labSourceImagesContainer" style="display:grid;gap:12px;"></div>
                                             </section>
                                         @endif
                                     </div>
@@ -713,12 +711,27 @@
                 topoImg.style.display = lab.topology_image ? 'block' : 'none';
                 const labSourceToggle = document.getElementById('labSourceToggle');
                 const labSourceViewer = document.getElementById('labSourceViewer');
-                const labSourceImg = document.getElementById('labSourceImg');
+                const labSourceContainer = document.getElementById('labSourceImagesContainer');
                 const labSourceToggleLabel = document.getElementById('labSourceToggleLabel');
-                if (labSourceToggle && labSourceViewer && labSourceImg) {
-                    const hasSrc = Boolean(lab.topology_image);
-                    labSourceToggle.hidden = !hasSrc;
-                    labSourceImg.src = lab.topology_image || '';
+                if (labSourceToggle && labSourceViewer && labSourceContainer) {
+                    const groups = [];
+                    if (lab.topology_image) {
+                        groups.push({ label: '@lang("Topology")', imgs: [lab.topology_image] });
+                    }
+                    const taskImgs = [];
+                    const solImgs = [];
+                    (Array.isArray(lab.tasks) ? lab.tasks : []).forEach(t => {
+                        (Array.isArray(t.taskImages) ? t.taskImages : (t.taskImage ? [t.taskImage] : [])).forEach(u => { if (u) taskImgs.push(u); });
+                        (Array.isArray(t.solutionImages) ? t.solutionImages : (t.solutionImage ? [t.solutionImage] : [])).forEach(u => { if (u) solImgs.push(u); });
+                    });
+                    if (taskImgs.length) groups.push({ label: '@lang("Task")', imgs: [...new Set(taskImgs)] });
+                    if (solImgs.length) groups.push({ label: '@lang("Answer / Solution")', imgs: [...new Set(solImgs)] });
+                    labSourceToggle.hidden = groups.length === 0;
+                    labSourceContainer.innerHTML = groups.map(g =>
+                        '<div><div class="small fw-semibold text--base mb-1">' + escapeHtml(g.label) + '</div>' +
+                        g.imgs.map(src => '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(g.label) + '" style="max-width:100%;height:auto;display:block;margin-bottom:8px;border-radius:6px;">').join('') +
+                        '</div>'
+                    ).join('');
                     labSourceViewer.hidden = true;
                     labSourceToggle.setAttribute('aria-expanded', 'false');
                     if (labSourceToggleLabel) labSourceToggleLabel.textContent = '@lang("Original Source")';
