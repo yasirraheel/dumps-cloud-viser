@@ -1226,10 +1226,20 @@ class ExamController extends Controller {
         $answersByAttempt = ExamAnswer::whereIn('exam_attend_id', $attemptIds)->get()->groupBy('exam_attend_id');
 
         foreach ($examLogs as $examLog) {
+            $sourceQuestions = $this->isCustomAttempt($examLog)
+                ? $this->questionQuery($examLog->exam, $examLog)
+                    ->active()
+                    ->select(['id', 'exam_id', 'question_type', 'answer_data', 'result_option_id', 'sort_order'])
+                    ->with('options', function ($query) {
+                        $query->active()->select(['id', 'question_id']);
+                    })
+                    ->get()
+                    ->values()
+                : $questionsByExam->get($examLog->exam_id, collect());
             $questions = $this->questionsForAttempt(
                 $examLog->exam,
                 $examLog,
-                $questionsByExam->get($examLog->exam_id, collect())
+                $sourceQuestions
             );
             $answers = $answersByAttempt->get($examLog->id, collect());
             $scoreData = $this->scoreStoredAttempt(
