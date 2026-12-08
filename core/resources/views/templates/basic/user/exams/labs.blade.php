@@ -3,6 +3,7 @@
 @section('content')
     @php
         $securityUser = auth()->user();
+        $canViewOriginalSource = (bool) ($securityUser?->can_view_original_source ?? false);
         $securityUserName = trim(collect([$securityUser?->firstname, $securityUser?->lastname])->filter()->implode(' '));
         $securityIdentity = $securityUserName ?: ($securityUser?->username ?: ($securityUser?->email ?: 'Exam user'));
         $securityWatermarkValues = [
@@ -121,6 +122,22 @@
                                         <div class="lab-topo-stage" id="labTopoStage">
                                             <img id="labTopoImg" src="" alt="Lab topology" loading="lazy">
                                         </div>
+                                        @if ($canViewOriginalSource)
+                                            <div class="exam-source-toggle-row mt-2">
+                                                <button type="button" class="btn btn--sm exam-source-toggle" id="labSourceToggle" aria-expanded="false" aria-controls="labSourceViewer">
+                                                    <i class="las la-file-image" aria-hidden="true"></i>
+                                                    <span id="labSourceToggleLabel">@lang('Original Source')</span>
+                                                </button>
+                                            </div>
+                                            <section class="exam-image-viewer exam-source-viewer mt-2" id="labSourceViewer" aria-label="@lang('Original source image')" hidden>
+                                                <div class="exam-image-toolbar">
+                                                    <strong class="exam-image-title">@lang('Original Source')</strong>
+                                                </div>
+                                                <div class="exam-image-stage">
+                                                    <img id="labSourceImg" src="" alt="@lang('Original source')" style="max-width:100%;height:auto;display:block;">
+                                                </div>
+                                            </section>
+                                        @endif
                                     </div>
                                 </div>
 
@@ -202,9 +219,9 @@
         </div>
 
         {{-- CLI & Notes Modal (Dark Theme) --}}
-        <div class="lab-modal-backdrop d-none" id="labScratchBackdrop">
-            <div class="lab-modal-dialog" role="dialog" aria-modal="true" aria-label="@lang('CLI and Notes Workspace')">
-                <div class="lab-modal-header">
+        <div class="lab-modal-backdrop d-none" id="labScratchBackdrop" style="pointer-events:none;background:transparent;">
+            <div class="lab-modal-dialog" id="labScratchDialog" role="dialog" aria-modal="false" aria-label="@lang('CLI and Notes Workspace')" style="pointer-events:auto;position:fixed;right:24px;bottom:84px;margin:0;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+                <div class="lab-modal-header" id="labScratchHeader" style="cursor:move;user-select:none;" title="@lang('Drag to move')">
                     <div>
                         <span class="exam-kicker">@lang('Workspace')</span>
                         <h5 class="mb-0">@lang('Cisco IOS CLI & Lab Notes')</h5>
@@ -694,6 +711,18 @@
                 topoImg.classList.remove('is-blurred');
                 topoImg.src = lab.topology_image || '';
                 topoImg.style.display = lab.topology_image ? 'block' : 'none';
+                const labSourceToggle = document.getElementById('labSourceToggle');
+                const labSourceViewer = document.getElementById('labSourceViewer');
+                const labSourceImg = document.getElementById('labSourceImg');
+                const labSourceToggleLabel = document.getElementById('labSourceToggleLabel');
+                if (labSourceToggle && labSourceViewer && labSourceImg) {
+                    const hasSrc = Boolean(lab.topology_image);
+                    labSourceToggle.hidden = !hasSrc;
+                    labSourceImg.src = lab.topology_image || '';
+                    labSourceViewer.hidden = true;
+                    labSourceToggle.setAttribute('aria-expanded', 'false');
+                    if (labSourceToggleLabel) labSourceToggleLabel.textContent = '@lang("Original Source")';
+                }
                 applyTopoTransform();
 
                 const tasks = Array.isArray(lab.tasks) ? lab.tasks : [];
@@ -772,6 +801,58 @@
                 solutionsBlurred = !solutionsBlurred;
                 solScrollEl.classList.toggle('solutions-are-blurred', solutionsBlurred);
             });
+
+            document.getElementById('labSourceToggle')?.addEventListener('click', function () {
+                const viewer = document.getElementById('labSourceViewer');
+                const label = document.getElementById('labSourceToggleLabel');
+                if (!viewer) return;
+                const open = viewer.hidden;
+                viewer.hidden = !open;
+                this.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (label) label.textContent = open ? '@lang("Hide Original Source")' : '@lang("Original Source")';
+            });
+
+            (() => {
+                const dialog = document.getElementById('labScratchDialog');
+                const header = document.getElementById('labScratchHeader');
+                if (!dialog || !header) return;
+                let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+                const onStart = (cx, cy) => {
+                    const rect = dialog.getBoundingClientRect();
+                    dragging = true;
+                    startX = cx;
+                    startY = cy;
+                    origLeft = rect.left;
+                    origTop = rect.top;
+                    dialog.style.right = 'auto';
+                    dialog.style.bottom = 'auto';
+                    dialog.style.left = origLeft + 'px';
+                    dialog.style.top = origTop + 'px';
+                };
+                const onMove = (cx, cy) => {
+                    if (!dragging) return;
+                    const maxLeft = Math.max(8, window.innerWidth - dialog.offsetWidth - 8);
+                    const maxTop = Math.max(8, window.innerHeight - dialog.offsetHeight - 8);
+                    dialog.style.left = Math.max(8, Math.min(maxLeft, origLeft + (cx - startX))) + 'px';
+                    dialog.style.top = Math.max(8, Math.min(maxTop, origTop + (cy - startY))) + 'px';
+                };
+                const onEnd = () => { dragging = false; };
+                header.addEventListener('mousedown', e => {
+                    if (e.target.closest('button')) return;
+                    e.preventDefault();
+                    onStart(e.clientX, e.clientY);
+                });
+                window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+                window.addEventListener('mouseup', onEnd);
+                header.addEventListener('touchstart', e => {
+                    if (e.target.closest('button') || !e.touches[0]) return;
+                    onStart(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+                window.addEventListener('touchmove', e => {
+                    if (dragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+                window.addEventListener('touchend', onEnd);
+            })();
 
             prevBtn.addEventListener('click', () => { if (currentIndex > 0) renderLab(currentIndex - 1); });
             nextBtn.addEventListener('click', () => {
