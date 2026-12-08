@@ -27,10 +27,33 @@
         $securityWatermarkDensity = (int) ($securityWatermarkSettings['density'] ?? 4);
         $securityWatermarkOpacity = ((int) ($securityWatermarkSettings['opacity'] ?? 20)) / 100;
 
-        $labsPayload = $labs->values()->map(function ($lab, $idx) use ($allowedLabCount) {
+        $labsPayload = $labs->values()->map(function ($lab, $idx) use ($allowedLabCount, $canViewOriginalSource) {
+            $originalSources = [];
+            if ($canViewOriginalSource) {
+                $addOrig = static function (string $label, ?string $path) use (&$originalSources): void {
+                    if (!$path) return;
+                    $base = basename(parse_url($path, PHP_URL_PATH) ?: $path);
+                    if ($base && file_exists(public_path('original_sources/labs/' . $base))) {
+                        $originalSources[] = [
+                            'label' => $label,
+                            'url' => asset('original_sources/labs/' . $base),
+                        ];
+                    }
+                };
+                $addOrig('Topology (Original)', $lab->topology_image ?? null);
+                foreach ((array) ($lab->tasks ?? []) as $t) {
+                    foreach ((array) ($t['taskImages'] ?? (isset($t['taskImage']) ? [$t['taskImage']] : [])) as $u) {
+                        $addOrig('Task (Original)', $u);
+                    }
+                    foreach ((array) ($t['solutionImages'] ?? (isset($t['solutionImage']) ? [$t['solutionImage']] : [])) as $u) {
+                        $addOrig('Answer / Solution (Original)', $u);
+                    }
+                }
+            }
             return [
                 'index' => $idx,
                 'id' => $lab->id,
+                'original_sources' => $originalSources,
                 'lab_number' => (int) $lab->lab_number,
                 'title' => (string) $lab->title,
                 'item_label' => (string) ($lab->item_label ?: 'Complete the tasks below'),
@@ -714,22 +737,11 @@
                 const labSourceContainer = document.getElementById('labSourceImagesContainer');
                 const labSourceToggleLabel = document.getElementById('labSourceToggleLabel');
                 if (labSourceToggle && labSourceViewer && labSourceContainer) {
-                    const groups = [];
-                    if (lab.topology_image) {
-                        groups.push({ label: '@lang("Topology")', imgs: [lab.topology_image] });
-                    }
-                    const taskImgs = [];
-                    const solImgs = [];
-                    (Array.isArray(lab.tasks) ? lab.tasks : []).forEach(t => {
-                        (Array.isArray(t.taskImages) ? t.taskImages : (t.taskImage ? [t.taskImage] : [])).forEach(u => { if (u) taskImgs.push(u); });
-                        (Array.isArray(t.solutionImages) ? t.solutionImages : (t.solutionImage ? [t.solutionImage] : [])).forEach(u => { if (u) solImgs.push(u); });
-                    });
-                    if (taskImgs.length) groups.push({ label: '@lang("Task")', imgs: [...new Set(taskImgs)] });
-                    if (solImgs.length) groups.push({ label: '@lang("Answer / Solution")', imgs: [...new Set(solImgs)] });
-                    labSourceToggle.hidden = groups.length === 0;
-                    labSourceContainer.innerHTML = groups.map(g =>
-                        '<div><div class="small fw-semibold text--base mb-1">' + escapeHtml(g.label) + '</div>' +
-                        g.imgs.map(src => '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(g.label) + '" style="max-width:100%;height:auto;display:block;margin-bottom:8px;border-radius:6px;">').join('') +
+                    const sources = Array.isArray(lab.original_sources) ? lab.original_sources : [];
+                    labSourceToggle.hidden = sources.length === 0;
+                    labSourceContainer.innerHTML = sources.map(s =>
+                        '<div><div class="small fw-semibold text--base mb-1">' + escapeHtml(s.label) + '</div>' +
+                        '<img src="' + escapeHtml(s.url) + '" alt="' + escapeHtml(s.label) + '" style="max-width:100%;height:auto;display:block;margin-bottom:8px;border-radius:6px;">' +
                         '</div>'
                     ).join('');
                     labSourceViewer.hidden = true;
