@@ -33,7 +33,7 @@
                 'lab_number' => (int) $lab->lab_number,
                 'title' => (string) $lab->title,
                 'item_label' => (string) ($lab->item_label ?: 'Complete the tasks below'),
-                'topology_image' => (string) ($lab->topology_image ?? ''),
+                'topology_image' => ($lab->topology_image ?? '') !== '' ? $lab->topology_image . '?v=' . (@filemtime(public_path(ltrim((string) $lab->topology_image, '/'))) ?: time()) : '',
                 'tasks' => is_array($lab->tasks) ? $lab->tasks : [],
                 'locked' => ($idx + 1) > $allowedLabCount,
             ];
@@ -548,10 +548,41 @@
             const securityOverlayText = document.getElementById('examSecurityText');
             const resumeFromSecurityOverlay = document.getElementById('resumeFromSecurityOverlay');
 
-            let currentIndex = 0;
-            const viewedSet = new Set([0]);
-            const reviewSet = new Set();
-            const revealedByLab = {};
+            const labPosKey = 'dumps_lab_current_{{ $attendExam->id }}';
+            const labViewedKey = 'dumps_lab_viewed_{{ $attendExam->id }}';
+            const labReviewKey = 'dumps_lab_review_{{ $attendExam->id }}';
+            const labRevealedKey = 'dumps_lab_revealed_{{ $attendExam->id }}';
+            const savedPos = Number(localStorage.getItem(labPosKey));
+            let currentIndex = (Number.isInteger(savedPos) && savedPos >= 0 && savedPos < labs.length && !labs[savedPos]?.locked) ? savedPos : 0;
+            const loadSavedSet = (key, fallback = []) => {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+                    return Array.isArray(parsed) ? parsed.map(Number).filter(Number.isInteger) : fallback;
+                } catch (e) { return fallback; }
+            };
+            const viewedSet = new Set([...loadSavedSet(labViewedKey, [currentIndex]), currentIndex]);
+            const reviewSet = new Set(loadSavedSet(labReviewKey, []));
+            const revealedByLab = (() => {
+                const map = {};
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(labRevealedKey) || '{}');
+                    if (parsed && typeof parsed === 'object') {
+                        Object.entries(parsed).forEach(([k, v]) => {
+                            if (Array.isArray(v)) map[Number(k)] = new Set(v.map(Number));
+                        });
+                    }
+                } catch (e) {}
+                return map;
+            })();
+            const saveLabState = () => {
+                try {
+                    localStorage.setItem(labViewedKey, JSON.stringify([...viewedSet]));
+                    localStorage.setItem(labReviewKey, JSON.stringify([...reviewSet]));
+                    const revObj = {};
+                    Object.entries(revealedByLab).forEach(([k, s]) => { revObj[k] = [...s]; });
+                    localStorage.setItem(labRevealedKey, JSON.stringify(revObj));
+                } catch (e) {}
+            };
             let topoZoom = 1, topoPanX = 0, topoPanY = 0, topoDragging = false, topoStartX = 0, topoStartY = 0;
             let taskZoom = 1, taskPanX = 0, taskPanY = 0, taskDragging = false, taskStartX = 0, taskStartY = 0, taskBlurred = false;
             let solutionsBlurred = false;
@@ -649,8 +680,10 @@
                     return;
                 }
                 currentIndex = index;
+                try { localStorage.setItem(labPosKey, String(currentIndex)); } catch (e) {}
                 viewedSet.add(index);
                 if (!revealedByLab[index]) revealedByLab[index] = new Set();
+                saveLabState();
 
                 const labNo = lab.lab_number || (index + 1);
                 currentNumEl.textContent = labNo;
