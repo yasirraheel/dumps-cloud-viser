@@ -292,6 +292,7 @@
                             placeholder="@lang('Write your configuration notes or verification commands for this lab...')"></textarea>
                     </div>
                 </div>
+                <button type="button" class="lab-scratch-resize" data-scratch-resize title="@lang('Resize')" aria-label="@lang('Resize')"></button>
             </div>
         </div>
 
@@ -741,6 +742,52 @@
             color: hsl(var(--white)) !important;
             border: 1px solid hsl(var(--white) / 0.18) !important;
             resize: vertical;
+        }
+        .lab-modal-dialog.is-resized {
+            max-width: 96vw;
+            max-height: 92vh;
+            overflow: hidden;
+        }
+        .lab-modal-dialog.is-resized #labCliPane {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+        .lab-modal-dialog.is-resized .lab-cli-output {
+            flex: 1 1 auto;
+            height: auto;
+            min-height: 0;
+        }
+        .lab-modal-dialog.is-resized #labNotesPane {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+        .lab-modal-dialog.is-resized .lab-notes-textarea {
+            flex: 1 1 auto;
+            height: 100%;
+            min-height: 0;
+            resize: none;
+        }
+        .lab-scratch-resize {
+            position: absolute;
+            right: 1px;
+            bottom: 1px;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            border: 0;
+            background: repeating-linear-gradient(135deg, hsl(var(--white) / 0.38) 0, hsl(var(--white) / 0.38) 1.5px, transparent 1.5px, transparent 6.5px);
+            clip-path: polygon(100% 0, 100% 100%, 0 100%);
+            cursor: nwse-resize;
+            touch-action: none;
+            z-index: 5;
+            opacity: 0.75;
+        }
+        .lab-scratch-resize:hover {
+            opacity: 1;
         }
     </style>
 @endpush
@@ -1632,6 +1679,34 @@
                     if (dragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
                 }, { passive: true });
                 window.addEventListener('touchend', onEnd);
+                const resizeGrip = dialog.querySelector('[data-scratch-resize]');
+                if (resizeGrip) {
+                    let resizeState = null;
+                    resizeGrip.addEventListener('pointerdown', e => {
+                        if (e.button !== 0) return;
+                        const rect = dialog.getBoundingClientRect();
+                        dialog.style.right = 'auto';
+                        dialog.style.bottom = 'auto';
+                        dialog.style.left = rect.left + 'px';
+                        dialog.style.top = rect.top + 'px';
+                        dialog.style.width = rect.width + 'px';
+                        dialog.style.height = rect.height + 'px';
+                        dialog.classList.add('is-resized');
+                        resizeState = { x: e.clientX, y: e.clientY, w: rect.width, h: rect.height, left: rect.left, top: rect.top };
+                        resizeGrip.setPointerCapture(e.pointerId);
+                        e.preventDefault();
+                    });
+                    resizeGrip.addEventListener('pointermove', e => {
+                        if (!resizeState) return;
+                        const maxW = Math.max(360, Math.min(Math.floor(window.innerWidth * 0.96), window.innerWidth - resizeState.left));
+                        const maxH = Math.max(260, Math.min(Math.floor(window.innerHeight * 0.92), window.innerHeight - resizeState.top));
+                        dialog.style.width = Math.round(Math.min(Math.max(360, resizeState.w + e.clientX - resizeState.x), maxW)) + 'px';
+                        dialog.style.height = Math.round(Math.min(Math.max(260, resizeState.h + e.clientY - resizeState.y), maxH)) + 'px';
+                    });
+                    const endResize = () => { resizeState = null; };
+                    resizeGrip.addEventListener('pointerup', endResize);
+                    resizeGrip.addEventListener('pointercancel', endResize);
+                }
             })();
 
             renderLab(initialLabIndex);
