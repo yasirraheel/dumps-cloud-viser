@@ -62,9 +62,7 @@
                     @endphp
                     @if ($verificationCounts && $verificationCounts['total'] > 0)
                         <div class="exam-view-verify mb-2" style="font-size: 12px; line-height: 1.4;">
-                            <span class="text--success">@lang('Verified'): {{ $verificationCounts['verified'] }}</span>
-                            <span aria-hidden="true">·</span>
-                            <span class="text--danger">@lang('Unverified'): {{ $verificationCounts['total'] - $verificationCounts['verified'] }}</span>
+                            <span class="text--success">@lang('Verified'): {{ $verificationCounts['verified'] }}/{{ $verificationCounts['total'] }}</span>
                         </div>
                     @endif
                 @endif
