@@ -880,16 +880,15 @@
                     }catch(error){notify('error',!navigator.onLine?'@lang('No internet connection. Please reconnect and try again.')':'@lang('Unable to check this answer. Please try again.')');return false}
                     finally{if(ownsLoading){loading=false;refresh();hideActionLoader()}}
                 }
-                async function recheckSelection(){
-                    const index=current;
+                async function recheckIndex(index,payload,isDrag){
                     if(revealed.has(index)||committed.has(index))return;
                     if(!incorrectIndexes.has(index)&&!recheckable.has(index))return;
-                    const node=step();if(!node||node.querySelector('.drag-question'))return;
-                    if(!hasAnswer()){incorrectIndexes.add(index);refresh();return}
-                    const payload=currentPayload();
+                    if(isDrag)return;
+                    const answered=Array.isArray(payload.answer)?payload.answer.length>0:(payload.answer!==null&&payload.answer!==undefined&&payload.answer!=='');
+                    if(!answered){incorrectIndexes.add(index);refresh();return}
                     const seq=(recheckSeq.get(index)||0)+1;recheckSeq.set(index,seq);
                     try{
-                        const {response,payload:result}=await fetchJsonWithTimeout(checkUrl.replace('__INDEX__',String(index)),{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({answer:payload.answer,answer_data:payload.answerData})},12000);
+                        const {response,payload:result}=await fetchJsonWithTimeout(checkUrl.replace('__INDEX__',String(index)),{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({answer:payload.answer,answer_data:payload.answerData})},5000);
                         if(!response.ok||recheckSeq.get(index)!==seq)return;
                         if(result.is_correct)incorrectIndexes.delete(index);else incorrectIndexes.add(index);
                         recheckable.add(index);
@@ -1512,7 +1511,7 @@
                         input.addEventListener('change',()=>{
                             if(input.type==='checkbox'&&input.checked&&multipleInputs.filter(option=>option.checked).length>selectionLimit){input.checked=false;return}
                             if(hasAnswer())answeredIndexes.add(current);else answeredIndexes.delete(current);
-                            refresh();persistSession();recheckSelection()
+                            refresh();persistSession()
                         })
                     });
                     bindImageViewers(node);syncFooterVerify(node);syncFooterSource(node);bindDrag();refresh();
@@ -1524,6 +1523,7 @@
                         notify('error','@lang('No internet connection. Please reconnect and try again.')');
                         return;
                     }
+                    if(index!==current)await recheckIndex(current,currentPayload(),!!step()?.querySelector('.drag-question'));
                     if(index!==current)attemptedIndexes.add(current);
                     loading=true;container.classList.add('is-loading');refresh();showActionLoader(actionTitle,'@lang('Your exam is being saved and the question is loading.')');
                     try{

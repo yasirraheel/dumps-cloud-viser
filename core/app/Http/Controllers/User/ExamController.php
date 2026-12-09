@@ -613,8 +613,8 @@ class ExamController extends Controller {
     /**
      * Silent correctness check for one question, used by the runner to
      * refresh the nav colour of a question that was already known to be
-     * incorrect (for example in a retake of incorrect questions) when
-     * the user changes its answer. Unlike revealAnswer it saves
+     * incorrect (for example in a retake of incorrect questions) at
+     * the moment the user leaves that question. Unlike revealAnswer it saves
      * nothing: the attempt is not committed, not revealed, and the
      * response carries no correct option ids or explanation, only
      * whether the submitted selection is correct plus the live score
