@@ -63,7 +63,7 @@
                 <div class="exam-flow-layout">
                     <main class="exam-flow-main">
                         <div id="examQuestionContainer">
-                            @include('Template::user.exams.partials.question', ['question' => $question, 'questionIndex' => $sessionIndex, 'savedAnswer' => $savedAnswer, 'savedDragData' => $savedDragData, 'revealed' => in_array($sessionIndex, $sessionRevealed), 'dragFeedback' => $dragFeedback, 'verifyUrl' => route('user.exam.question.verify', $attendExam->id, false)])
+                            @include('Template::user.exams.partials.question', ['question' => $question, 'questionIndex' => $sessionIndex, 'savedAnswer' => $savedAnswer, 'savedDragData' => $savedDragData, 'revealed' => in_array($sessionIndex, $sessionRevealed), 'dragFeedback' => $dragFeedback, 'verifyUrl' => route('user.exam.question.verify', $attendExam->id, false), 'unverifyUrl' => route('user.exam.question.unverify', $attendExam->id, false)])
                         </div>
 
                         <div class="exam-flow-footer"><button type="button" class="btn btn--dark" id="previousQuestion"><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button><div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button></div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
@@ -218,9 +218,9 @@
             top: 50%;
             transform: translate(-50%, -50%);
             width: auto;
-            min-width: min(280px, 85vw);
-            max-width: 85vw;
-            max-height: 85dvh;
+            min-width: min(280px, 92vw);
+            max-width: 92vw;
+            max-height: 88dvh;
             display: flex;
             flex-direction: column;
             border-radius: 12px;
@@ -250,8 +250,11 @@
             letter-spacing: 0.04em;
         }
         .source-modal .exam-image-frame {
-            max-height: calc(85dvh - 130px);
+            max-height: calc(88dvh - 130px);
             overflow: auto;
+        }
+        .exam-flow-footer > #previousQuestion {
+            justify-self: start;
         }
         .source-modal__box.is-resized {
             max-width: 96vw;
@@ -1111,7 +1114,12 @@
                         if(button.dataset.sourceBound)return;
                         button.dataset.sourceBound='true';
                         button.addEventListener('click',()=>{
-                            openSourceModal(button.dataset.sourceUrl||'',button.dataset.sourceTitle||'@lang('Original Source')');
+                            const card=button.closest('[data-question-id]');
+                            const exImg=card?card.querySelector('.exam-image-viewer [data-zoom-image]'):null;
+                            let ds=null;
+                            if(exImg){const r=exImg.getBoundingClientRect();if(r.width>0&&r.height>0)ds={width:r.width,height:r.height};}
+                            if(!ds&&card){const r=card.getBoundingClientRect();if(r.width>0)ds={width:r.width,height:0};}
+                            openSourceModal(button.dataset.sourceUrl||'',button.dataset.sourceTitle||'@lang('Original Source')',ds);
                         });
                     });
                 }
@@ -1121,19 +1129,30 @@
                 const sourceModalImg=sourceModal?.querySelector('[data-zoom-image]');
                 const sourceModalFrame=sourceModal?.querySelector('.exam-image-frame');
                 const sourceModalLoader=sourceModal?.querySelector('[data-image-loader]');
+                let sourceModalDisplaySize=null;
                 function fitSourceModalToImage(){
                     if(!sourceModalBox||!sourceModalImg||!sourceModalImg.naturalWidth||!sourceModalImg.naturalHeight)return;
                     const head=sourceModalBox.querySelector('.source-modal__head');
                     const toolbar=sourceModalBox.querySelector('.exam-image-toolbar');
                     const chromeW=8;
                     const chromeH=(head?head.offsetHeight:46)+(toolbar?toolbar.offsetHeight:50)+42;
-                    const maxW=Math.max(200,Math.floor(window.innerWidth*0.85)-chromeW);
-                    const maxH=Math.max(160,Math.floor(window.innerHeight*0.85)-chromeH);
-                    const scale=Math.min(1,maxW/sourceModalImg.naturalWidth,maxH/sourceModalImg.naturalHeight);
-                    sourceModalBox.style.width=(Math.round(sourceModalImg.naturalWidth*scale)+chromeW)+'px';
+                    const maxW=Math.max(200,Math.floor(window.innerWidth*0.92)-chromeW);
+                    const maxH=Math.max(160,Math.floor(window.innerHeight*0.88)-chromeH);
+                    let targetW;
+                    if(sourceModalDisplaySize&&sourceModalDisplaySize.width>0){
+                        targetW=Math.min(sourceModalDisplaySize.width,maxW);
+                        const targetH=targetW*(sourceModalImg.naturalHeight/sourceModalImg.naturalWidth);
+                        const hCap=sourceModalDisplaySize.height>0?Math.min(sourceModalDisplaySize.height,maxH):maxH;
+                        if(targetH>hCap)targetW=hCap*(sourceModalImg.naturalWidth/sourceModalImg.naturalHeight);
+                    }else{
+                        const scale=Math.min(1,maxW/sourceModalImg.naturalWidth,maxH/sourceModalImg.naturalHeight);
+                        targetW=sourceModalImg.naturalWidth*scale;
+                    }
+                    sourceModalBox.style.width=Math.round(targetW+chromeW)+'px';
                 }
-                function openSourceModal(url,title){
+                function openSourceModal(url,title,displaySize){
                     if(!sourceModal||!url)return;
+                    sourceModalDisplaySize=displaySize||null;
                     if(sourceModalTitle)sourceModalTitle.textContent=title||'@lang('Original Source')';
                     if(sourceModalBox){
                         sourceModalBox.classList.remove('is-dragged');
@@ -1264,11 +1283,65 @@
                                 meta.textContent='@lang('Verified by') '+(payload.verified_by_name||'')+(payload.verified_at_label?' · '+payload.verified_at_label:'');
                                 row.innerHTML='';
                                 row.appendChild(meta);
+                                if(button.dataset.unverifyUrl){
+                                    const unBtn=document.createElement('button');
+                                    unBtn.type='button';
+                                    unBtn.className='btn btn--sm btn-outline--danger';
+                                    unBtn.dataset.unverifyQuestion=button.dataset.verifyQuestion;
+                                    unBtn.dataset.unverifyUrl=button.dataset.unverifyUrl;
+                                    unBtn.dataset.verifyUrl=url;
+                                    unBtn.innerHTML='<i class="las la-times-circle" aria-hidden="true"></i> '+'@lang('Unverify')';
+                                    row.appendChild(unBtn);
+                                    bindUnverify(node);
+                                }
                             }
                             notify('success','@lang('Question marked as verified.')');
                         }catch(error){
                             button.disabled=false;
                             notify('error','@lang('Unable to verify this question. Please try again.')');
+                        }
+                    });
+                }
+                function bindUnverify(node){
+                    const button=node.querySelector('[data-unverify-question]');
+                    if(!button||button.dataset.unverifyBound)return;
+                    button.dataset.unverifyBound='true';
+                    button.addEventListener('click',async ()=>{
+                        const url=button.dataset.unverifyUrl;
+                        if(!url)return;
+                        button.disabled=true;
+                        try{
+                            const response=await fetch(url,{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({question_id:Number(button.dataset.unverifyQuestion)})});
+                            const payload=await response.json().catch(()=>({}));
+                            if(!response.ok||!payload.success)throw new Error('Unverify failed');
+                            if(payload.exam_access_token)examAccessToken=payload.exam_access_token;
+                            if(payload.exam_access_expires)examAccessExpires=payload.exam_access_expires;
+                            if(payload.csrf_token)csrfToken=payload.csrf_token;
+                            const badge=node.querySelector('[data-verify-badge]');
+                            if(badge){
+                                badge.classList.remove('is-verified');
+                                badge.classList.add('is-unverified');
+                                badge.innerHTML='<i class="las la-exclamation-circle" aria-hidden="true"></i> '+'@lang('Unverified')';
+                            }
+                            const row=node.querySelector('[data-verify-row]');
+                            if(row){
+                                row.innerHTML='';
+                                if(button.dataset.verifyUrl){
+                                    const verifyBtn=document.createElement('button');
+                                    verifyBtn.type='button';
+                                    verifyBtn.className='btn btn--sm btn-outline--success';
+                                    verifyBtn.dataset.verifyQuestion=button.dataset.unverifyQuestion;
+                                    verifyBtn.dataset.verifyUrl=button.dataset.verifyUrl;
+                                    verifyBtn.dataset.unverifyUrl=url;
+                                    verifyBtn.innerHTML='<i class="las la-check-circle" aria-hidden="true"></i> '+'@lang('Mark as Verified')';
+                                    row.appendChild(verifyBtn);
+                                    bindVerify(node);
+                                }
+                            }
+                            notify('success','@lang('Question verification removed.')');
+                        }catch(error){
+                            button.disabled=false;
+                            notify('error','@lang('Unable to unverify this question. Please try again.')');
                         }
                     });
                 }
@@ -1286,7 +1359,7 @@
                             refresh();persistSession()
                         })
                     });
-                    bindImageViewers(node);bindVerify(node);bindDrag();refresh();
+                    bindImageViewers(node);bindVerify(node);bindUnverify(node);bindDrag();refresh();
                 }
                 async function loadQuestion(index,actionTitle='@lang('Loading question')'){
                     if(loading||index<0||index>=totalQuestions)return;

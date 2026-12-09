@@ -702,7 +702,7 @@ class ExamController extends Controller {
             'answered' => $savedAnswer !== null || !blank($savedDragData),
             'html' => view('Template::user.exams.partials.question', compact(
                 'exam', 'question', 'questionIndex', 'savedAnswer', 'savedDragData', 'revealed', 'showAnswers', 'dragFeedback'
-            ) + ['verifyUrl' => route('user.exam.question.verify', $attendExam->id, false)])->render(),
+            ) + ['verifyUrl' => route('user.exam.question.verify', $attendExam->id, false), 'unverifyUrl' => route('user.exam.question.unverify', $attendExam->id, false)])->render(),
             'revealed' => $revealed,
             'committed' => $committed,
         ]);
@@ -742,6 +742,37 @@ class ExamController extends Controller {
             'question_id' => (int) $question->id,
             'verified_by_name' => $verifierName,
             'verified_at_label' => $question->verified_at?->format('d M Y, h:i A'),
+            'exam_access_token' => $freshAccessToken,
+            'exam_access_expires' => $freshAccessExpires,
+            'csrf_token' => csrf_token(),
+        ]);
+    }
+
+    public function unverifyQuestion(Request $request, $id) {
+        $user = auth()->user();
+        abort_unless((bool) ($user?->can_view_original_source ?? false), 403, 'You are not authorized to verify questions.');
+        $attendExam = $this->activeAttempt($id);
+        $this->validateExamAccess($request, $attendExam);
+        $exam = Exam::active()->running()->whereKey($attendExam->exam_id)->firstOrFail();
+
+        $allQuestionIds = $this->attemptQuestionIds($exam, $attendExam);
+        $flowQuestionIds = $this->flowQuestionIds($allQuestionIds, $attendExam);
+        $questionId = (string) $request->input('question_id');
+        abort_unless(in_array($questionId, $flowQuestionIds, true), 422, 'Invalid question.');
+
+        $question = Question::whereKey($questionId)->firstOrFail();
+        if ($question->verified_at) {
+            $question->verified_by = null;
+            $question->verified_at = null;
+            $question->save();
+        }
+
+        [$freshAccessToken, $freshAccessExpires] = $this->examAccessCredentials($attendExam);
+
+        return response()->json([
+            'success' => true,
+            'verified' => false,
+            'question_id' => (int) $question->id,
             'exam_access_token' => $freshAccessToken,
             'exam_access_expires' => $freshAccessExpires,
             'csrf_token' => csrf_token(),
@@ -903,6 +934,43 @@ class ExamController extends Controller {
             'lab_id' => $lab->id,
             'verified_by_name' => $verifierName,
             'verified_at_label' => $lab->verified_at?->format('d M Y, h:i A'),
+            'exam_access_token' => $freshAccessToken,
+            'exam_access_expires' => $freshAccessExpires,
+            'csrf_token' => csrf_token(),
+        ]);
+    }
+
+    public function unverifyLab(Request $request, $id)
+    {
+        $user = auth()->user();
+        abort_unless((bool) ($user?->can_view_original_source ?? false), 403, 'You are not authorized to verify labs.');
+        $attendExam = $this->activeAttempt($id);
+        $this->validateExamAccess($request, $attendExam);
+        $exam = Exam::active()->running()->whereKey($attendExam->exam_id)->firstOrFail();
+        abort_unless($exam->isLabs(), 422, 'This attempt is not a labs exam.');
+
+        $labs = Lab::query()->orderBy('lab_number')->orderBy('id')->get();
+        abort_if($labs->isEmpty(), 404, 'No labs are currently available.');
+
+        $totalLabs = $labs->count();
+        $allowedLabCount = $user->plan?->questionLimitForExam($exam) ?? $totalLabs;
+        $allowedLabCount = max(1, min($totalLabs, (int) $allowedLabCount));
+        $labId = (string) $request->input('lab_id');
+        $lab = $labs->take($allowedLabCount)->firstWhere('id', $labId);
+        abort_unless($lab, 422, 'Invalid lab.');
+
+        if ($lab->verified_at) {
+            $lab->verified_by = null;
+            $lab->verified_at = null;
+            $lab->save();
+        }
+
+        [$freshAccessToken, $freshAccessExpires] = $this->examAccessCredentials($attendExam);
+
+        return response()->json([
+            'success' => true,
+            'verified' => false,
+            'lab_id' => $lab->id,
             'exam_access_token' => $freshAccessToken,
             'exam_access_expires' => $freshAccessExpires,
             'csrf_token' => csrf_token(),
@@ -1268,6 +1336,50 @@ class ExamController extends Controller {
             };
             $notify[] = ['error', $message];
             return back()->withNotify($notify);
+        }
+
+        if ($mode === 'all') {
+            // Retake All always starts a brand-new attempt for the same exam:
+            // the submitted attempt stays untouched in history, and the new
+            // attempt opens with every per-question state (answers, commits,
+            // reveals, review flags, score) reset to zero. Only the exam
+            // settings and the question/option order snapshots carry over,
+            // so custom exams keep their exact question set.
+            $settings = $attendExam->exam_settings
+                ? $this->settingsForAttempt($attendExam)
+                : array_merge($this->defaultExamSettings(), ['timer' => 'legacy_duration']);
+            $timer = (string) ($settings['timer'] ?? 'not_timed');
+            $remainingSeconds = null;
+            if ($timer !== 'not_timed') {
+                $fullConfiguredSeconds = $timer === 'legacy_duration'
+                    ? ((int) $exam->duration * 60)
+                    : ($this->timerSeconds($timer, $availableQuestionCount) ?? ((int) $exam->duration * 60));
+                $minimumRetakeSeconds = count($targetIds) * 300; // Minimum 5 minutes per retake question
+                $remainingSeconds = max($fullConfiguredSeconds, $minimumRetakeSeconds);
+            }
+
+            $newAttempt = new AttendExam();
+            $newAttempt->user_id = $attendExam->user_id;
+            $newAttempt->exam_id = $exam->id;
+            $newAttempt->is_submit = Status::NO;
+            $newAttempt->status = Status::EXAM_INITIATE;
+            $newAttempt->start_time = now();
+            $newAttempt->end_time = null;
+            $newAttempt->is_paused = false;
+            $newAttempt->remaining_seconds = $remainingSeconds;
+            $newAttempt->current_question = 0;
+            $newAttempt->exam_settings = $settings;
+            $newAttempt->question_order = $attendExam->question_order;
+            $newAttempt->option_orders = $attendExam->option_orders;
+            $newAttempt->retake_question_ids = null;
+            $newAttempt->session_answers = [];
+            $newAttempt->session_answer_data = [];
+            $newAttempt->committed_questions = [];
+            $newAttempt->revealed_questions = [];
+            $newAttempt->flagged_questions = [];
+            $newAttempt->save();
+
+            return to_route('user.exam.resume', $newAttempt->id);
         }
 
         $targetGlobalIndices = [];

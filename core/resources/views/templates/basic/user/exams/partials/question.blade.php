@@ -52,8 +52,11 @@
         <div class="exam-verify-row" data-verify-row>
             @if ($isVerified)
                 <span class="exam-verify-meta">@lang('Verified by') {{ $verifierName ?: __('Unknown') }}@if ($verifiedAtLabel) &middot; {{ $verifiedAtLabel }}@endif</span>
+                @if (!empty($unverifyUrl))
+                    <button type="button" class="btn btn--sm btn-outline--danger" data-unverify-question="{{ $question->id }}" data-unverify-url="{{ $unverifyUrl }}" data-verify-url="{{ $verifyUrl ?? '' }}"><i class="las la-times-circle" aria-hidden="true"></i> @lang('Unverify')</button>
+                @endif
             @elseif (!empty($verifyUrl))
-                <button type="button" class="btn btn--sm btn-outline--success" data-verify-question="{{ $question->id }}" data-verify-url="{{ $verifyUrl }}"><i class="las la-check-circle" aria-hidden="true"></i> @lang('Mark as Verified')</button>
+                <button type="button" class="btn btn--sm btn-outline--success" data-verify-question="{{ $question->id }}" data-verify-url="{{ $verifyUrl }}" data-unverify-url="{{ $unverifyUrl ?? '' }}"><i class="las la-check-circle" aria-hidden="true"></i> @lang('Mark as Verified')</button>
             @endif
         </div>
     @endif

@@ -102,6 +102,7 @@
                         <strong>Lab <span id="labCurrentNum">1</span>/{{ $totalLabs }}</strong>
                         <small>{{ $allowedLabCount }}/{{ $totalLabs }} @lang('Unlocked')</small>
                     </span>
+                    <span class="question-verify-badge {{ $initialLabVerified ? 'is-verified' : 'is-unverified' }}" id="labVerifyBadge" data-lab-verify-badge>@if ($initialLabVerified)<i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')@else<i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')@endif</span>
                     <button type="button" class="btn btn--sm btn-outline--info" id="labScratchToggle">
                         <i class="las la-terminal" aria-hidden="true"></i>
                         <span>@lang('CLI & Notes')</span>
@@ -160,7 +161,6 @@
                                     <div class="lab-pane-box lab-pane-topo">
                                         <div class="lab-pane-head">
                                             <span>@lang('Lab') #<b id="labTopoNumber">1</b> &middot; @lang('Topology')</span>
-                                            <span class="question-verify-badge {{ $initialLabVerified ? 'is-verified' : 'is-unverified' }}" id="labVerifyBadge" data-lab-verify-badge>@if ($initialLabVerified)<i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')@else<i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')@endif</span>
                                             <button type="button" class="btn btn--sm btn-outline--info lab-source-icon-btn d-none" id="labTopoOriginalBtn" data-source-open data-source-url="" data-source-title="@lang('Original Source') - @lang('Topology')" title="@lang('Original Source')" aria-label="@lang('Original Source')">
                                                 <i class="las la-file-image" aria-hidden="true"></i>
                                             </button>
@@ -172,7 +172,6 @@
                                                 <button type="button" id="topoBlurBtn" title="Blur/Show"><i class="las la-eye"></i></button>
                                             </div>
                                         </div>
-                                        <div class="exam-verify-row d-none" id="labVerifyRow" data-lab-verify-row></div>
                                         <div class="lab-topo-stage" id="labTopoStage">
                                             <img id="labTopoImg" src="" alt="Lab topology" loading="lazy">
                                         </div>
@@ -212,6 +211,7 @@
                                 <i class="las la-flag" aria-hidden="true"></i>
                                 <span>@lang('Mark for Review')</span>
                             </button>
+                            <div class="exam-verify-row d-none" id="labVerifyRow" data-lab-verify-row></div>
                         </div>
                         <div class="exam-flow-navigation">
                             <button type="button" class="btn btn--base" id="labNextBtn">@lang('Next')</button>
@@ -357,9 +357,9 @@
             top: 50%;
             transform: translate(-50%, -50%);
             width: auto;
-            min-width: min(280px, 85vw);
-            max-width: 85vw;
-            max-height: 85dvh;
+            min-width: min(280px, 92vw);
+            max-width: 92vw;
+            max-height: 88dvh;
             display: flex;
             flex-direction: column;
             border-radius: 12px;
@@ -389,7 +389,7 @@
             letter-spacing: 0.04em;
         }
         .source-modal .exam-image-frame {
-            max-height: calc(85dvh - 130px);
+            max-height: calc(88dvh - 130px);
             overflow: auto;
         }
         .source-modal__box.is-resized {
@@ -454,8 +454,11 @@
             gap: 8px;
             flex-wrap: wrap;
         }
-        .lab-pane-topo .exam-verify-row {
-            margin: 0 0 8px;
+        .exam-flow-footer .exam-verify-row {
+            margin: 0;
+        }
+        .exam-flow-footer > #labPrevBtn {
+            justify-self: start;
         }
         .exam-verify-meta {
             font-size: 0.78rem;
@@ -737,6 +740,7 @@
             const initialLabIndex = Math.max(0, Math.min(labs.length - 1, Number(@json($initialLabIndex ?? 0)) || 0));
             const labSessionUrl = '{{ route('user.exam.lab-session.save', $attendExam->id, false) }}';
             const labVerifyUrl = '{{ route('user.exam.lab.verify', $attendExam->id, false) }}';
+            const labUnverifyUrl = '{{ route('user.exam.lab.unverify', $attendExam->id, false) }}';
             const canVerifyLabs = @json($canViewOriginalSource);
             let labSaveInFlight = false, labSaveQueued = null;
             function saveLabPosition(index) {
@@ -943,20 +947,32 @@
             const sourceModalFrame = sourceModal?.querySelector('.exam-image-frame');
             const sourceModalLoader = sourceModal?.querySelector('[data-image-loader]');
 
+            let sourceModalDisplaySize = null;
+
             function fitLabSourceModalToImage() {
                 if (!sourceModalBox || !sourceModalImg || !sourceModalImg.naturalWidth || !sourceModalImg.naturalHeight) return;
                 const head = sourceModalBox.querySelector('.source-modal__head');
                 const toolbar = sourceModalBox.querySelector('.exam-image-toolbar');
                 const chromeW = 8;
                 const chromeH = (head ? head.offsetHeight : 46) + (toolbar ? toolbar.offsetHeight : 50) + 42;
-                const maxW = Math.max(200, Math.floor(window.innerWidth * 0.85) - chromeW);
-                const maxH = Math.max(160, Math.floor(window.innerHeight * 0.85) - chromeH);
-                const scale = Math.min(1, maxW / sourceModalImg.naturalWidth, maxH / sourceModalImg.naturalHeight);
-                sourceModalBox.style.width = (Math.round(sourceModalImg.naturalWidth * scale) + chromeW) + 'px';
+                const maxW = Math.max(200, Math.floor(window.innerWidth * 0.92) - chromeW);
+                const maxH = Math.max(160, Math.floor(window.innerHeight * 0.88) - chromeH);
+                let targetW;
+                if (sourceModalDisplaySize && sourceModalDisplaySize.width > 0) {
+                    targetW = Math.min(sourceModalDisplaySize.width, maxW);
+                    const targetH = targetW * (sourceModalImg.naturalHeight / sourceModalImg.naturalWidth);
+                    const hCap = sourceModalDisplaySize.height > 0 ? Math.min(sourceModalDisplaySize.height, maxH) : maxH;
+                    if (targetH > hCap) targetW = hCap * (sourceModalImg.naturalWidth / sourceModalImg.naturalHeight);
+                } else {
+                    const scale = Math.min(1, maxW / sourceModalImg.naturalWidth, maxH / sourceModalImg.naturalHeight);
+                    targetW = sourceModalImg.naturalWidth * scale;
+                }
+                sourceModalBox.style.width = Math.round(targetW + chromeW) + 'px';
             }
 
-            function openLabSourceModal(url, title) {
+            function openLabSourceModal(url, title, displaySize) {
                 if (!sourceModal || !url) return;
+                sourceModalDisplaySize = displaySize || null;
                 if (sourceModalTitle) sourceModalTitle.textContent = title || '@lang("Original Source")';
                 if (sourceModalBox) {
                     sourceModalBox.classList.remove('is-dragged');
@@ -1146,10 +1162,32 @@
                 }
             }
 
+            function findLabSourceDisplayRect(btn) {
+                let el = null;
+                if (btn === topoOrigBtn) {
+                    el = topoImg;
+                } else {
+                    const row = btn.closest('.lab-original-row');
+                    let node = row ? row.previousElementSibling : null;
+                    while (node && node.tagName !== 'IMG' && !node.querySelector?.('img')) node = node.previousElementSibling;
+                    if (node) el = node.tagName === 'IMG' ? node : (node.classList.contains('lab-solution-slice') ? node : (node.querySelector('img') || node));
+                }
+                if (el) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0 && r.height > 0) return { width: r.width, height: r.height };
+                }
+                const box = btn.closest('.lab-pane-box, .exam-question-card');
+                if (box) {
+                    const r = box.getBoundingClientRect();
+                    if (r.width > 0) return { width: r.width, height: 0 };
+                }
+                return null;
+            }
+
             document.addEventListener('click', e => {
                 const btn = e.target.closest('[data-source-open]');
                 if (!btn) return;
-                openLabSourceModal(btn.dataset.sourceUrl || '', btn.dataset.sourceTitle || '@lang("Original Source")');
+                openLabSourceModal(btn.dataset.sourceUrl || '', btn.dataset.sourceTitle || '@lang("Original Source")', findLabSourceDisplayRect(btn));
             });
 
             function renderLabVerify(lab) {
@@ -1166,7 +1204,7 @@
                         verifyRowEl.innerHTML = '';
                     } else if (lab.verified) {
                         verifyRowEl.classList.remove('d-none');
-                        verifyRowEl.innerHTML = `<span class="exam-verify-meta">@lang("Verified by") ${escapeHtml(lab.verified_by_name || '@lang("Unknown")')}${lab.verified_at_label ? ' &middot; ' + escapeHtml(lab.verified_at_label) : ''}</span>`;
+                        verifyRowEl.innerHTML = `<span class="exam-verify-meta">@lang("Verified by") ${escapeHtml(lab.verified_by_name || '@lang("Unknown")')}${lab.verified_at_label ? ' &middot; ' + escapeHtml(lab.verified_at_label) : ''}</span><button type="button" class="btn btn--sm btn-outline--danger" data-lab-unverify><i class="las la-times-circle" aria-hidden="true"></i> @lang("Unverify")</button>`;
                     } else {
                         verifyRowEl.classList.remove('d-none');
                         verifyRowEl.innerHTML = `<button type="button" class="btn btn--sm btn-outline--success" data-lab-verify><i class="las la-check-circle" aria-hidden="true"></i> @lang("Mark as Verified")</button>`;
@@ -1179,6 +1217,37 @@
             }
 
             verifyRowEl?.addEventListener('click', async e => {
+                const unBtn = e.target.closest('[data-lab-unverify]');
+                if (unBtn) {
+                    const lab = labs[currentIndex];
+                    if (!lab || !lab.verified) return;
+                    unBtn.disabled = true;
+                    try {
+                        const response = await fetch(labUnverifyUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-Exam-Access': examAccessToken,
+                                'X-Exam-Access-Expires': String(examAccessExpires)
+                            },
+                            body: JSON.stringify({ lab_id: lab.id })
+                        });
+                        const payload = await response.json().catch(() => ({}));
+                        if (!response.ok || !payload.success) throw new Error('Unverify failed');
+                        lab.verified = false;
+                        lab.verified_by_name = '';
+                        lab.verified_at_label = '';
+                        renderLabVerify(lab);
+                        if (typeof notify === 'function') notify('success', '@lang("Lab verification removed.")');
+                    } catch (error) {
+                        unBtn.disabled = false;
+                        if (typeof notify === 'function') notify('error', '@lang("Unable to unverify this lab. Please try again.")');
+                    }
+                    return;
+                }
                 const btn = e.target.closest('[data-lab-verify]');
                 if (!btn) return;
                 const lab = labs[currentIndex];
