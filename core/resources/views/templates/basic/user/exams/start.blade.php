@@ -121,18 +121,15 @@
             </form>
             <div class="source-modal" id="sourceModal" hidden>
                 <div class="source-modal__box" data-source-modal-box>
-                    <div class="source-modal__head" data-source-modal-drag>
-                        <strong class="source-modal__title" data-source-modal-title>@lang('Original Source')</strong>
-                        <button type="button" class="btn btn--dark btn--sm source-modal__close" data-source-modal-close aria-label="@lang('Close')"><i class="las la-times" aria-hidden="true"></i></button>
-                    </div>
                     <section class="exam-image-viewer exam-source-viewer" data-exam-image-viewer data-zoom="1" aria-label="@lang('Original source image')">
-                        <div class="exam-image-toolbar">
+                        <div class="exam-image-toolbar" data-source-modal-drag>
                             <strong class="exam-image-title">@lang('Original Source')</strong>
                             <div class="exam-image-controls">
                                 <button type="button" class="btn btn--dark btn--sm" data-zoom-action="out" aria-label="@lang('Zoom out')" title="@lang('Zoom out')">−</button>
                                 <span class="exam-image-zoom-level" data-zoom-level aria-live="polite">100%</span>
                                 <button type="button" class="btn btn--dark btn--sm" data-zoom-action="in" aria-label="@lang('Zoom in')" title="@lang('Zoom in')">+</button>
                                 <button type="button" class="btn btn--dark btn--sm" data-zoom-action="reset">@lang('Reset')</button>
+                                <button type="button" class="btn btn--dark btn--sm source-modal__close" data-source-modal-close aria-label="@lang('Close')"><i class="las la-times" aria-hidden="true"></i></button>
                             </div>
                         </div>
                         <div class="exam-exhibit exam-image-frame" data-image-state="loading" aria-busy="true">
@@ -271,8 +268,13 @@
             letter-spacing: 0.04em;
         }
         .source-modal .exam-image-frame {
-            max-height: calc(88dvh - 130px);
+            max-height: calc(88dvh - 92px);
             overflow: auto;
+        }
+        .source-modal .exam-image-toolbar {
+            cursor: move;
+            touch-action: none;
+            user-select: none;
         }
         .exam-flow-footer > #previousQuestion {
             justify-self: start;
@@ -1218,6 +1220,17 @@
                         }));
                         update();
                     });
+                    root.querySelectorAll('[data-exhibit-source-open]').forEach(button=>{
+                        if(button.dataset.sourceBound)return;
+                        button.dataset.sourceBound='true';
+                        button.addEventListener('click',()=>{
+                            const viewer=button.closest('[data-exam-image-viewer]');
+                            const exImg=viewer?viewer.querySelector('[data-zoom-image]'):null;
+                            let ds=null;
+                            if(exImg){const r=exImg.getBoundingClientRect();if(r.width>0&&r.height>0)ds={width:r.width,height:r.height};}
+                            openSourceModal(button.dataset.sourceUrl||'',button.dataset.sourceTitle||'@lang('Original Source')',ds);
+                        });
+                    });
                 }
                 const sourceModal=document.getElementById('sourceModal');
                 const sourceModalBox=sourceModal?.querySelector('[data-source-modal-box]');
@@ -1233,7 +1246,7 @@
                     const head=sourceModalBox.querySelector('.source-modal__head');
                     const toolbar=sourceModalBox.querySelector('.exam-image-toolbar');
                     const chromeW=8;
-                    const chromeH=(head?head.offsetHeight:46)+(toolbar?toolbar.offsetHeight:50)+42;
+                    const chromeH=(head?head.offsetHeight:0)+(toolbar?toolbar.offsetHeight:50)+42;
                     const maxW=Math.max(200,Math.floor(window.innerWidth*0.92)-chromeW);
                     const maxH=Math.max(160,Math.floor(window.innerHeight*0.88)-chromeH);
                     const openMaxW=Math.min(maxW,Math.max(180,Math.floor(window.innerWidth*0.25)));

@@ -30,6 +30,14 @@
     $originalSourceUrl = $originalSourceImage
         ? (\Illuminate\Support\Str::startsWith($originalSourceImage, ['http://', 'https://']) ? $originalSourceImage : asset($originalSourceImage))
         : null;
+    $exhibitSourceImage = null;
+    if ($canViewOriginalSource && $question->exhibit_image && (int) ($question->id ?? 0) === 92) {
+        // Question #89: its exhibit was cropped from Question #199's source
+        // photo, and its own source photo does not contain the exhibit, so
+        // the exhibit keeps a separate Original Source view of its own.
+        $exhibitSourceImage = 'original_sources/199.webp';
+    }
+    $exhibitSourceUrl = $exhibitSourceImage ? asset($exhibitSourceImage) : null;
     $isVerified = !empty($question->verified_at);
     $originalNo = 0;
     $sourceBase = basename((string) ($question->original_source_image ?? ''));
@@ -69,6 +77,9 @@
                     <span class="exam-image-zoom-level" data-zoom-level aria-live="polite">100%</span>
                     <button type="button" class="btn btn--dark btn--sm" data-zoom-action="in" aria-label="@lang('Zoom in')" title="@lang('Zoom in')">+</button>
                     <button type="button" class="btn btn--dark btn--sm" data-zoom-action="reset">@lang('Reset')</button>
+                    @if ($exhibitSourceUrl)
+                        <button type="button" class="btn btn--dark btn--sm" data-exhibit-source-open data-source-url="{{ $exhibitSourceUrl }}" data-source-title="@lang('Original Source')" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button>
+                    @endif
                 </div>
             </div>
             <div class="exam-exhibit exam-image-frame" data-image-state="loading" aria-busy="true">
