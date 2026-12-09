@@ -191,6 +191,16 @@
             font-size: 0.78rem;
             color: hsl(var(--white) / 0.6);
         }
+        .exam-source-icon-btn {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            line-height: 1;
+        }
         .source-modal {
             position: fixed;
             inset: 0;
@@ -206,8 +216,10 @@
             left: 50%;
             top: 50%;
             transform: translate(-50%, -50%);
-            width: min(880px, 92vw);
-            max-height: 92dvh;
+            width: auto;
+            min-width: min(280px, 85vw);
+            max-width: 85vw;
+            max-height: 85dvh;
             display: flex;
             flex-direction: column;
             border-radius: 12px;
@@ -237,13 +249,8 @@
             letter-spacing: 0.04em;
         }
         .source-modal .exam-image-frame {
-            max-height: calc(92dvh - 130px);
+            max-height: calc(85dvh - 130px);
             overflow: auto;
-        }
-        @media (max-width: 575px) {
-            .source-modal__box {
-                width: 94vw;
-            }
         }
     </style>
 @endpush
@@ -1080,6 +1087,17 @@
                 const sourceModalImg=sourceModal?.querySelector('[data-zoom-image]');
                 const sourceModalFrame=sourceModal?.querySelector('.exam-image-frame');
                 const sourceModalLoader=sourceModal?.querySelector('[data-image-loader]');
+                function fitSourceModalToImage(){
+                    if(!sourceModalBox||!sourceModalImg||!sourceModalImg.naturalWidth||!sourceModalImg.naturalHeight)return;
+                    const head=sourceModalBox.querySelector('.source-modal__head');
+                    const toolbar=sourceModalBox.querySelector('.exam-image-toolbar');
+                    const chromeW=8;
+                    const chromeH=(head?head.offsetHeight:46)+(toolbar?toolbar.offsetHeight:50)+42;
+                    const maxW=Math.max(200,Math.floor(window.innerWidth*0.85)-chromeW);
+                    const maxH=Math.max(160,Math.floor(window.innerHeight*0.85)-chromeH);
+                    const scale=Math.min(1,maxW/sourceModalImg.naturalWidth,maxH/sourceModalImg.naturalHeight);
+                    sourceModalBox.style.width=(Math.round(sourceModalImg.naturalWidth*scale)+chromeW)+'px';
+                }
                 function openSourceModal(url,title){
                     if(!sourceModal||!url)return;
                     if(sourceModalTitle)sourceModalTitle.textContent=title||'@lang('Original Source')';
@@ -1087,6 +1105,7 @@
                         sourceModalBox.classList.remove('is-dragged');
                         sourceModalBox.style.left='';
                         sourceModalBox.style.top='';
+                        sourceModalBox.style.width='';
                     }
                     if(sourceModalFrame){
                         sourceModalFrame.dataset.imageState='loading';
@@ -1102,6 +1121,7 @@
                         sourceModalImg.onload=()=>{
                             if(sourceModalFrame){sourceModalFrame.dataset.imageState='ready';sourceModalFrame.setAttribute('aria-busy','false')}
                             if(sourceModalLoader)sourceModalLoader.hidden=true;
+                            requestAnimationFrame(fitSourceModalToImage);
                         };
                         sourceModalImg.onerror=()=>{
                             if(sourceModalFrame)sourceModalFrame.dataset.imageState='error';

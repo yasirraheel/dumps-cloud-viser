@@ -93,9 +93,8 @@
     @endif
     @if ($originalSourceUrl)
         <div class="exam-source-toggle-row">
-            <button type="button" class="btn btn--sm exam-source-toggle" data-source-open data-source-url="{{ $originalSourceUrl }}" data-source-title="@lang('Original Source')">
+            <button type="button" class="btn btn--sm exam-source-toggle exam-source-icon-btn" data-source-open data-source-url="{{ $originalSourceUrl }}" data-source-title="@lang('Original Source')" title="@lang('Original Source')" aria-label="@lang('Original Source')">
                 <i class="las la-file-image" aria-hidden="true"></i>
-                <span>@lang('Original Source')</span>
             </button>
         </div>
     @endif

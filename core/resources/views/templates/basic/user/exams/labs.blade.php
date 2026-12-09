@@ -145,8 +145,8 @@
                                     <div class="lab-pane-box lab-pane-topo">
                                         <div class="lab-pane-head">
                                             <span>@lang('Lab') #<b id="labTopoNumber">1</b> &middot; @lang('Topology')</span>
-                                            <button type="button" class="btn btn--sm btn-outline--info d-none" id="labTopoOriginalBtn" data-source-open data-source-url="" data-source-title="@lang('Original Source') - @lang('Topology')">
-                                                <i class="las la-file-image" aria-hidden="true"></i> @lang('Original Source')
+                                            <button type="button" class="btn btn--sm btn-outline--info lab-source-icon-btn d-none" id="labTopoOriginalBtn" data-source-open data-source-url="" data-source-title="@lang('Original Source') - @lang('Topology')" title="@lang('Original Source')" aria-label="@lang('Original Source')">
+                                                <i class="las la-file-image" aria-hidden="true"></i>
                                             </button>
                                             <div class="lab-topo-controls">
                                                 <button type="button" id="topoZoomOut" title="Zoom Out">&minus;</button>
@@ -241,9 +241,9 @@
         </div>
 
         {{-- CLI & Notes Modal (Dark Theme) --}}
-        <div class="lab-modal-backdrop d-none" id="labScratchBackdrop">
-            <div class="lab-modal-dialog" role="dialog" aria-modal="true" aria-label="@lang('CLI and Notes Workspace')">
-                <div class="lab-modal-header">
+        <div class="lab-modal-backdrop d-none" id="labScratchBackdrop" style="pointer-events:none;background:transparent;">
+            <div class="lab-modal-dialog" id="labScratchDialog" role="dialog" aria-modal="false" aria-label="@lang('CLI and Notes Workspace')" style="pointer-events:auto;position:fixed;right:24px;bottom:84px;margin:0;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+                <div class="lab-modal-header" id="labScratchHeader" style="cursor:move;user-select:none;" title="@lang('Drag to move')">
                     <div>
                         <span class="exam-kicker">@lang('Workspace')</span>
                         <h5 class="mb-0">@lang('Cisco IOS CLI & Lab Notes')</h5>
@@ -312,6 +312,16 @@
         .lab-original-row {
             margin: 6px 0 2px;
         }
+        .lab-source-icon-btn {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            line-height: 1;
+        }
         .source-modal {
             position: fixed;
             inset: 0;
@@ -327,8 +337,10 @@
             left: 50%;
             top: 50%;
             transform: translate(-50%, -50%);
-            width: min(880px, 92vw);
-            max-height: 92dvh;
+            width: auto;
+            min-width: min(280px, 85vw);
+            max-width: 85vw;
+            max-height: 85dvh;
             display: flex;
             flex-direction: column;
             border-radius: 12px;
@@ -358,13 +370,8 @@
             letter-spacing: 0.04em;
         }
         .source-modal .exam-image-frame {
-            max-height: calc(92dvh - 130px);
+            max-height: calc(85dvh - 130px);
             overflow: auto;
-        }
-        @media (max-width: 575px) {
-            .source-modal__box {
-                width: 94vw;
-            }
         }
         .lab-split-grid {
             display: grid;
@@ -697,9 +704,38 @@
             const resumeFromSecurityOverlay = document.getElementById('resumeFromSecurityOverlay');
 
             let currentIndex = initialLabIndex;
-            const viewedSet = new Set([initialLabIndex]);
-            const reviewSet = new Set();
-            const revealedByLab = {};
+            const labViewedKey = 'dumps_lab_viewed_{{ $attendExam->id }}';
+            const labReviewKey = 'dumps_lab_review_{{ $attendExam->id }}';
+            const labRevealedKey = 'dumps_lab_revealed_{{ $attendExam->id }}';
+            const loadSavedSet = (key, fallback = []) => {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+                    return Array.isArray(parsed) ? parsed.map(Number).filter(Number.isInteger) : fallback;
+                } catch (e) { return fallback; }
+            };
+            const viewedSet = new Set([...loadSavedSet(labViewedKey, [currentIndex]), currentIndex]);
+            const reviewSet = new Set(loadSavedSet(labReviewKey, []));
+            const revealedByLab = (() => {
+                const map = {};
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(labRevealedKey) || '{}');
+                    if (parsed && typeof parsed === 'object') {
+                        Object.entries(parsed).forEach(([k, v]) => {
+                            if (Array.isArray(v)) map[Number(k)] = new Set(v.map(Number));
+                        });
+                    }
+                } catch (e) {}
+                return map;
+            })();
+            const saveLabState = () => {
+                try {
+                    localStorage.setItem(labViewedKey, JSON.stringify([...viewedSet]));
+                    localStorage.setItem(labReviewKey, JSON.stringify([...reviewSet]));
+                    const revObj = {};
+                    Object.entries(revealedByLab).forEach(([k, s]) => { revObj[k] = [...s]; });
+                    localStorage.setItem(labRevealedKey, JSON.stringify(revObj));
+                } catch (e) {}
+            };
             let topoZoom = 1, topoPanX = 0, topoPanY = 0, topoDragging = false, topoStartX = 0, topoStartY = 0;
             let taskZoom = 1, taskPanX = 0, taskPanY = 0, taskDragging = false, taskStartX = 0, taskStartY = 0, taskBlurred = false;
             let solutionsBlurred = false;
@@ -764,7 +800,7 @@
                     let imgsHtml = '';
                     if (solImgs.length > 0) {
                         const sOrigs = lab.solution_originals?.[tIdx] || [];
-                        const origBtn = (i) => sOrigs[i] ? `<div class="lab-original-row"><button type="button" class="btn btn--sm btn-outline--info" data-source-open data-source-url="${escapeHtml(sOrigs[i])}" data-source-title="@lang('Original Source') - ${escapeHtml(task.label || `Task ${tIdx + 1}`)} - @lang('Solution')"><i class="las la-file-image" aria-hidden="true"></i> @lang('Original Source')</button></div>` : '';
+                        const origBtn = (i) => sOrigs[i] ? `<div class="lab-original-row"><button type="button" class="btn btn--sm btn-outline--info lab-source-icon-btn" data-source-open data-source-url="${escapeHtml(sOrigs[i])}" data-source-title="@lang('Original Source') - ${escapeHtml(task.label || `Task ${tIdx + 1}`)} - @lang('Solution')" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button></div>` : '';
                         imgsHtml = `<div class="lab-solution-strip">` + solImgs.map((img, i) => {
                             if (i === 0 && task.solutionSlice && task.solutionWidth && task.solutionHeight) {
                                 const s = task.solutionSlice;
@@ -798,6 +834,18 @@
             const sourceModalFrame = sourceModal?.querySelector('.exam-image-frame');
             const sourceModalLoader = sourceModal?.querySelector('[data-image-loader]');
 
+            function fitLabSourceModalToImage() {
+                if (!sourceModalBox || !sourceModalImg || !sourceModalImg.naturalWidth || !sourceModalImg.naturalHeight) return;
+                const head = sourceModalBox.querySelector('.source-modal__head');
+                const toolbar = sourceModalBox.querySelector('.exam-image-toolbar');
+                const chromeW = 8;
+                const chromeH = (head ? head.offsetHeight : 46) + (toolbar ? toolbar.offsetHeight : 50) + 42;
+                const maxW = Math.max(200, Math.floor(window.innerWidth * 0.85) - chromeW);
+                const maxH = Math.max(160, Math.floor(window.innerHeight * 0.85) - chromeH);
+                const scale = Math.min(1, maxW / sourceModalImg.naturalWidth, maxH / sourceModalImg.naturalHeight);
+                sourceModalBox.style.width = (Math.round(sourceModalImg.naturalWidth * scale) + chromeW) + 'px';
+            }
+
             function openLabSourceModal(url, title) {
                 if (!sourceModal || !url) return;
                 if (sourceModalTitle) sourceModalTitle.textContent = title || '@lang("Original Source")';
@@ -805,6 +853,7 @@
                     sourceModalBox.classList.remove('is-dragged');
                     sourceModalBox.style.left = '';
                     sourceModalBox.style.top = '';
+                    sourceModalBox.style.width = '';
                 }
                 if (sourceModalFrame) {
                     sourceModalFrame.dataset.imageState = 'loading';
@@ -820,6 +869,7 @@
                     sourceModalImg.onload = () => {
                         if (sourceModalFrame) { sourceModalFrame.dataset.imageState = 'ready'; sourceModalFrame.setAttribute('aria-busy', 'false'); }
                         if (sourceModalLoader) sourceModalLoader.hidden = true;
+                        requestAnimationFrame(fitLabSourceModalToImage);
                     };
                     sourceModalImg.onerror = () => {
                         if (sourceModalFrame) sourceModalFrame.dataset.imageState = 'error';
@@ -976,6 +1026,7 @@
                 if (previousIndex !== index) saveLabPosition(index);
                 viewedSet.add(index);
                 if (!revealedByLab[index]) revealedByLab[index] = new Set();
+                saveLabState();
 
                 const labNo = lab.lab_number || (index + 1);
                 currentNumEl.textContent = labNo;
@@ -996,7 +1047,7 @@
                     const tImgs = getImages(task, 'taskImages', 'taskImage');
                     if (tImgs.length > 0) hasTaskImgs = true;
                     const tOrigs = lab.task_originals?.[tIdx] || [];
-                    tHtml += `${stmt ? `<div class="lab-task-statement">${escapeHtml(stmt)}</div>` : ''}${tImgs.map((img, imgIdx) => `<div class="lab-task-stage"><img src="${escapeHtml(img)}" alt="Task exhibit" loading="lazy"></div>${tOrigs[imgIdx] ? `<div class="lab-original-row"><button type="button" class="btn btn--sm btn-outline--info" data-source-open data-source-url="${escapeHtml(tOrigs[imgIdx])}" data-source-title="@lang('Original Source') - ${escapeHtml(task.label || `Task ${tIdx + 1}`)}"><i class="las la-file-image" aria-hidden="true"></i> @lang('Original Source')</button></div>` : ''}`).join('')}`;
+                    tHtml += `${stmt ? `<div class="lab-task-statement">${escapeHtml(stmt)}</div>` : ''}${tImgs.map((img, imgIdx) => `<div class="lab-task-stage"><img src="${escapeHtml(img)}" alt="Task exhibit" loading="lazy"></div>${tOrigs[imgIdx] ? `<div class="lab-original-row"><button type="button" class="btn btn--sm btn-outline--info lab-source-icon-btn" data-source-open data-source-url="${escapeHtml(tOrigs[imgIdx])}" data-source-title="@lang('Original Source') - ${escapeHtml(task.label || `Task ${tIdx + 1}`)}" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button></div>` : ''}`).join('')}`;
                 });
                 taskListEl.innerHTML = tHtml || `<p class="mb-0 opacity-75">@lang('No tasks configured.')</p>`;
                 if (taskZoomControls) taskZoomControls.classList.toggle('d-none', !hasTaskImgs);
@@ -1007,7 +1058,11 @@
                 for (let i = index + 1; i < labs.length; i++) { if (!labs[i].locked) { hasNext = true; break; } }
                 nextBtn.classList.toggle('d-none', !hasNext);
                 exitBtn.classList.toggle('d-none', hasNext);
-                markReviewBtn.classList.toggle('active', reviewSet.has(index));
+                const isMarked = reviewSet.has(index);
+                markReviewBtn.classList.toggle('active', isMarked);
+                markReviewBtn.innerHTML = isMarked
+                    ? '<i class="las la-flag" aria-hidden="true"></i> @lang("Remove Review Mark")'
+                    : '<i class="las la-flag" aria-hidden="true"></i> @lang("Mark for Review")';
 
                 navGrid.querySelectorAll('[data-lab-go]').forEach(btn => {
                     const idx = parseInt(btn.getAttribute('data-lab-go'), 10);
@@ -1258,6 +1313,48 @@
                     });
                 });
             });
+
+            (() => {
+                const dialog = document.getElementById('labScratchDialog');
+                const header = document.getElementById('labScratchHeader');
+                if (!dialog || !header) return;
+                let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+                const onStart = (cx, cy) => {
+                    const rect = dialog.getBoundingClientRect();
+                    dragging = true;
+                    startX = cx;
+                    startY = cy;
+                    origLeft = rect.left;
+                    origTop = rect.top;
+                    dialog.style.right = 'auto';
+                    dialog.style.bottom = 'auto';
+                    dialog.style.left = origLeft + 'px';
+                    dialog.style.top = origTop + 'px';
+                };
+                const onMove = (cx, cy) => {
+                    if (!dragging) return;
+                    const maxLeft = Math.max(8, window.innerWidth - dialog.offsetWidth - 8);
+                    const maxTop = Math.max(8, window.innerHeight - dialog.offsetHeight - 8);
+                    dialog.style.left = Math.max(8, Math.min(maxLeft, origLeft + (cx - startX))) + 'px';
+                    dialog.style.top = Math.max(8, Math.min(maxTop, origTop + (cy - startY))) + 'px';
+                };
+                const onEnd = () => { dragging = false; };
+                header.addEventListener('mousedown', e => {
+                    if (e.target.closest('button')) return;
+                    e.preventDefault();
+                    onStart(e.clientX, e.clientY);
+                });
+                window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+                window.addEventListener('mouseup', onEnd);
+                header.addEventListener('touchstart', e => {
+                    if (e.target.closest('button') || !e.touches[0]) return;
+                    onStart(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+                window.addEventListener('touchmove', e => {
+                    if (dragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+                window.addEventListener('touchend', onEnd);
+            })();
 
             renderLab(initialLabIndex);
         })();
