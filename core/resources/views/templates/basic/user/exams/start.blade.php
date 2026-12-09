@@ -199,6 +199,9 @@
             background: hsl(142 70% 55%);
             margin-left: 8px;
         }
+        .exam-clock.is-sync-hold {
+            opacity: 0.55;
+        }
         .exam-verify-row {
             margin-top: 8px;
             display: flex;
@@ -670,8 +673,15 @@
                 const offlineBanner=document.getElementById('examOfflineBanner');
                 const offlineBannerText=document.getElementById('examOfflineBannerText');
                 const backupKey='dumps_exam_backup_'+String(@json($attendExam->id));
+                let syncHold=false;
+                function retryPendingImages(){
+                    document.querySelectorAll('[data-exam-image-viewer]').forEach(viewer=>{if(typeof viewer.__retryImage==='function')viewer.__retryImage()});
+                }
                 function setOfflineState(isOffline,customText){
                     if(!offlineBanner)return;
+                    syncHold=Boolean(isOffline);
+                    document.querySelector('.exam-clock')?.classList.toggle('is-sync-hold',syncHold);
+                    if(!isOffline)retryPendingImages();
                     if(isOffline){
                         if(customText&&offlineBannerText)offlineBannerText.textContent=customText;
                         offlineBanner.classList.remove('d-none');
@@ -1055,9 +1065,9 @@
                                 if(labelNode&&label)labelNode.textContent=label;
                             }
                         };
+                        const markReady=()=>setImageState('ready');
+                        const markError=()=>setImageState('error','@lang('Exhibit could not be loaded')');
                         if(image){
-                            const markReady=()=>setImageState('ready');
-                            const markError=()=>setImageState('error','@lang('Exhibit could not be loaded')');
                             if(image.complete){
                                 image.naturalWidth>0?markReady():markError();
                             }else{
@@ -1065,6 +1075,15 @@
                                 image.addEventListener('load',markReady,{once:true});
                                 image.addEventListener('error',markError,{once:true});
                             }
+                            viewer.__retryImage=()=>{
+                                if(!frame||frame.dataset.imageState==='ready')return;
+                                if(image.complete&&image.naturalWidth>0){markReady();return}
+                                setImageState('loading');
+                                image.addEventListener('load',markReady,{once:true});
+                                image.addEventListener('error',markError,{once:true});
+                                const currentSrc=image.getAttribute('src');
+                                if(currentSrc){image.src='';image.src=currentSrc}
+                            };
                         }
                         let panPointer=null;
                         let panStart=null;
@@ -1568,7 +1587,7 @@
                 submitConfirmation?.querySelectorAll('[data-submit-confirmation-cancel]').forEach(button=>button.addEventListener('click',hideSubmitConfirmation));
                 confirmSubmitButton?.addEventListener('click',submitExam);
                 form?.addEventListener('submit',async event=>{if(submittedByTimer){attemptedIndexes.add(current);showActionLoader('@lang('Submitting exam')','@lang('Your answers are being submitted.')');return}event.preventDefault();if(submitting)return;showSubmitConfirmation()});
-                function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%15===0)persistSession()}
+                function tick(){if(secondsRemaining===null||secondsRemaining===undefined||timerPaused||syncHold||dragConfirmationPending)return;if(Number(secondsRemaining)<=0){if(!submittedByTimer){submittedByTimer=true;showActionLoader('@lang('Time is up')','@lang('Your exam is being submitted.')');persistSession().finally(()=>HTMLFormElement.prototype.submit.call(form))}return}secondsRemaining=Number(secondsRemaining)-1;renderClock();if(secondsRemaining%15===0)persistSession()}
                 bindCurrent();renderClock();updatePauseDialog();if(timerPaused)persistSession();if(secondsRemaining!==null&&secondsRemaining!==undefined){tick();setInterval(tick,1000)}
                 if(revealed.has(current))revealCurrent(false);
             })();
