@@ -426,6 +426,25 @@
         .source-modal__resize:hover {
             opacity: 1;
         }
+        .source-modal .exam-image-loader {
+            background: hsl(0 0% 100% / 0.97);
+            color: #000;
+        }
+        .source-modal .exam-image-loader__spinner {
+            border-color: rgb(0 0 0 / 0.18);
+            border-top-color: #000;
+        }
+        .source-modal .exam-image-loader.is-error {
+            color: #b00020;
+        }
+        .source-modal .exam-image-loader.is-error .exam-image-loader__spinner {
+            border-color: rgb(176 0 32 / 0.35);
+            border-top-color: #b00020;
+        }
+        .source-modal .exam-image-frame[data-image-state="loading"] img,
+        .source-modal .exam-image-frame[data-image-state="error"] img {
+            visibility: hidden;
+        }
         .question-verify-badge {
             display: inline-flex;
             align-items: center;
@@ -460,6 +479,14 @@
         }
         .exam-flow-footer > #labPrevBtn {
             justify-self: start;
+        }
+        @media (min-width: 992px) {
+            .exam-flow-footer {
+                grid-template-columns: auto 1fr auto;
+            }
+            .exam-flow-footer .exam-flow-center-actions {
+                justify-content: flex-start;
+            }
         }
         .exam-flow-footer .btn {
             display: inline-flex;
@@ -1007,8 +1034,10 @@
             const sourceModalLoader = sourceModal?.querySelector('[data-image-loader]');
 
             let sourceModalDisplaySize = null;
+            let sourceModalSavedSize = null;
 
             function fitLabSourceModalToImage() {
+                if (sourceModalSavedSize) return;
                 if (!sourceModalBox || !sourceModalImg || !sourceModalImg.naturalWidth || !sourceModalImg.naturalHeight) return;
                 const head = sourceModalBox.querySelector('.source-modal__head');
                 const toolbar = sourceModalBox.querySelector('.exam-image-toolbar');
@@ -1035,13 +1064,24 @@
                 if (!sourceModal || !url) return;
                 sourceModalDisplaySize = displaySize || null;
                 if (sourceModalTitle) sourceModalTitle.textContent = title || '@lang("Original Source")';
+                if (sourceModalImg) {
+                    sourceModalImg.onload = null;
+                    sourceModalImg.onerror = null;
+                    sourceModalImg.removeAttribute('src');
+                }
                 if (sourceModalBox) {
-                    sourceModalBox.classList.remove('is-dragged');
-                    sourceModalBox.classList.remove('is-resized');
-                    sourceModalBox.style.left = '';
-                    sourceModalBox.style.top = '';
-                    sourceModalBox.style.width = '';
-                    sourceModalBox.style.height = '';
+                    if (sourceModalSavedSize) {
+                        sourceModalBox.classList.add('is-resized');
+                        sourceModalBox.style.width = Math.min(sourceModalSavedSize.width, Math.floor(window.innerWidth * 0.96)) + 'px';
+                        sourceModalBox.style.height = Math.min(sourceModalSavedSize.height, Math.floor(window.innerHeight * 0.92)) + 'px';
+                    } else {
+                        sourceModalBox.classList.remove('is-dragged');
+                        sourceModalBox.classList.remove('is-resized');
+                        sourceModalBox.style.left = '';
+                        sourceModalBox.style.top = '';
+                        sourceModalBox.style.width = '';
+                        sourceModalBox.style.height = '';
+                    }
                 }
                 if (sourceModalFrame) {
                     sourceModalFrame.dataset.imageState = 'loading';
@@ -1077,6 +1117,21 @@
 
             function closeLabSourceModal() {
                 if (sourceModal) sourceModal.hidden = true;
+                if (sourceModalImg) {
+                    sourceModalImg.onload = null;
+                    sourceModalImg.onerror = null;
+                    sourceModalImg.removeAttribute('src');
+                }
+                if (sourceModalFrame) {
+                    sourceModalFrame.dataset.imageState = 'loading';
+                    sourceModalFrame.setAttribute('aria-busy', 'true');
+                }
+                if (sourceModalLoader) {
+                    sourceModalLoader.hidden = false;
+                    sourceModalLoader.classList.remove('is-error');
+                    const lbl = sourceModalLoader.querySelector('[data-image-loader-label]');
+                    if (lbl) lbl.textContent = '@lang("Loading original source")';
+                }
             }
 
             function bindOriginalViewers(root) {
@@ -1217,7 +1272,13 @@
                         sourceModalBox.style.width = Math.round(Math.min(Math.max(320, resizeState.w + e.clientX - resizeState.x), maxW)) + 'px';
                         sourceModalBox.style.height = Math.round(Math.min(Math.max(240, resizeState.h + e.clientY - resizeState.y), maxH)) + 'px';
                     });
-                    const endResize = () => { resizeState = null; };
+                    const endResize = () => {
+                        if (resizeState) {
+                            const rect = sourceModalBox.getBoundingClientRect();
+                            sourceModalSavedSize = { width: Math.round(rect.width), height: Math.round(rect.height) };
+                        }
+                        resizeState = null;
+                    };
                     resizeGrip.addEventListener('pointerup', endResize);
                     resizeGrip.addEventListener('pointercancel', endResize);
                 }

@@ -44,7 +44,7 @@
     }
 @endphp
 
-<article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" data-verify-can="{{ $canViewOriginalSource ? '1' : '0' }}" data-verify-verified="{{ $isVerified ? '1' : '0' }}"@if ($canViewOriginalSource) data-verify-url="{{ $verifyUrl ?? '' }}" data-unverify-url="{{ $unverifyUrl ?? '' }}"@endif id="question-{{ $question->id }}">
+<article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" data-verify-can="{{ $canViewOriginalSource ? '1' : '0' }}" data-verify-verified="{{ $isVerified ? '1' : '0' }}"@if ($canViewOriginalSource) data-verify-url="{{ $verifyUrl ?? '' }}" data-unverify-url="{{ $unverifyUrl ?? '' }}"@endif @if ($originalSourceUrl) data-source-url="{{ $originalSourceUrl }}" data-source-title="@lang('Original Source')"@endif id="question-{{ $question->id }}">
     <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span>@if ($originalNo > 0)<span class="question-original-order">@lang('Original') #{{ $originalNo }}</span>@endif<span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif</div>
     @if ($questionTitleIsList)
         <div class="exam-qsn-title exam-qsn-title--structured">
@@ -79,13 +79,6 @@
                 <img src="{{ asset($question->exhibit_image) }}" alt="@lang('Question exhibit')" data-zoom-image>
             </div>
         </section>
-    @endif
-    @if ($originalSourceUrl)
-        <div class="exam-source-toggle-row">
-            <button type="button" class="btn btn--sm exam-source-toggle exam-source-icon-btn" data-source-open data-source-url="{{ $originalSourceUrl }}" data-source-title="@lang('Original Source')" title="@lang('Original Source')" aria-label="@lang('Original Source')">
-                <i class="las la-file-image" aria-hidden="true"></i>
-            </button>
-        </div>
     @endif
     @if ($question->cli_snippet)
         <pre class="exam-cli-snippet"><code>{{ $question->cli_snippet }}</code></pre>
