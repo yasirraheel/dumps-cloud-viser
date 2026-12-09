@@ -47,6 +47,7 @@
                             <i class="las la-expand" data-fullscreen-icon aria-hidden="true"></i>
                             <span class="exam-fullscreen-label" data-fullscreen-label>@lang('Full screen')</span>
                         </button>
+                        <span class="question-verify-badge {{ !empty($question->verified_at) ? 'is-verified' : 'is-unverified' }}" id="examVerifyBadge" data-exam-verify-badge>@if (!empty($question->verified_at))<i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')@else<i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')@endif</span>
                     </div>
                 </header>
 
@@ -68,7 +69,7 @@
 
                         <div class="exam-flow-footer"><button type="button" class="btn btn--dark" id="previousQuestion"><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button><div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button><button type="button" class="btn btn--sm btn-outline--success d-none" id="footerVerifyAction"><i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Mark as Verified')</span></button></div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
                     </main>
-                    <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }}" data-go-to="{{ $key }}">{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div><div class="exam-nav-legend"><span class="legend-dot answered"></span> @lang('Answered') <span class="legend-dot review"></span> @lang('Review') <span class="legend-dot incorrect"></span> @lang('Incorrect') <span class="legend-lock"><i class="las la-lock" aria-hidden="true"></i> @lang('Locked')</span></div></div></aside>
+                    <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }} {{ in_array($key, $sessionVerified ?? [], true) ? 'is-verified' : '' }}" data-go-to="{{ $key }}">{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div><div class="exam-nav-legend"><span class="legend-dot answered"></span> @lang('Answered') <span class="legend-dot review"></span> @lang('Review') <span class="legend-dot incorrect"></span> @lang('Incorrect') <span class="legend-dot verified"></span> @lang('Verified') <span class="legend-lock"><i class="las la-lock" aria-hidden="true"></i> @lang('Locked')</span></div></div></aside>
                 </div>
                 <div class="exam-mobile-toolbar" id="examMobileToolbar">
                     <div class="exam-mobile-toolbar-top">
@@ -180,6 +181,23 @@
             color: hsl(38 92% 60%);
             border-color: hsl(38 92% 50% / 0.45);
             background: hsl(38 92% 50% / 0.1);
+        }
+        .question-nav-item.is-verified {
+            position: relative;
+        }
+        .question-nav-item.is-verified::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: hsl(142 70% 55%);
+        }
+        .legend-dot.verified {
+            background: hsl(142 70% 55%);
+            margin-left: 8px;
         }
         .exam-verify-row {
             margin-top: 8px;
@@ -1172,14 +1190,16 @@
                     const chromeH=(head?head.offsetHeight:46)+(toolbar?toolbar.offsetHeight:50)+42;
                     const maxW=Math.max(200,Math.floor(window.innerWidth*0.92)-chromeW);
                     const maxH=Math.max(160,Math.floor(window.innerHeight*0.88)-chromeH);
+                    const openMaxW=Math.min(maxW,Math.max(180,Math.floor(window.innerWidth*0.25)));
+                    const openMaxH=Math.min(maxH,Math.max(140,Math.floor(window.innerHeight*0.30)));
                     let targetW;
                     if(sourceModalDisplaySize&&sourceModalDisplaySize.width>0){
-                        targetW=Math.min(sourceModalDisplaySize.width,maxW);
+                        targetW=Math.min(sourceModalDisplaySize.width,openMaxW);
                         const targetH=targetW*(sourceModalImg.naturalHeight/sourceModalImg.naturalWidth);
-                        const hCap=sourceModalDisplaySize.height>0?Math.min(sourceModalDisplaySize.height,maxH):maxH;
+                        const hCap=sourceModalDisplaySize.height>0?Math.min(sourceModalDisplaySize.height,openMaxH):openMaxH;
                         if(targetH>hCap)targetW=hCap*(sourceModalImg.naturalWidth/sourceModalImg.naturalHeight);
                     }else{
-                        const scale=Math.min(1,maxW/sourceModalImg.naturalWidth,maxH/sourceModalImg.naturalHeight);
+                        const scale=Math.min(1,openMaxW/sourceModalImg.naturalWidth,openMaxH/sourceModalImg.naturalHeight);
                         targetW=sourceModalImg.naturalWidth*scale;
                     }
                     sourceModalBox.style.width=Math.round(targetW+chromeW)+'px';
@@ -1290,7 +1310,16 @@
                     }
                 }
                 const footerVerifyBtn=document.getElementById('footerVerifyAction');
+                const headerVerifyBadge=document.getElementById('examVerifyBadge');
+                function syncHeaderVerifyBadge(node){
+                    if(!headerVerifyBadge)return;
+                    const verified=node&&node.dataset.verifyVerified==='1';
+                    headerVerifyBadge.classList.toggle('is-verified',!!verified);
+                    headerVerifyBadge.classList.toggle('is-unverified',!verified);
+                    headerVerifyBadge.innerHTML=verified?'<i class="las la-check-circle" aria-hidden="true"></i> '+'@lang('Verified')':'<i class="las la-exclamation-circle" aria-hidden="true"></i> '+'@lang('Unverified')';
+                }
                 function syncFooterVerify(node){
+                    syncHeaderVerifyBadge(node);
                     if(!footerVerifyBtn)return;
                     const can=node&&node.dataset.verifyCan==='1';
                     const verified=node&&node.dataset.verifyVerified==='1';
@@ -1336,6 +1365,8 @@
                             }
                             notify('success','@lang('Question verification removed.')');
                         }
+                        const navBtn=document.querySelector('.question-nav-item[data-go-to="'+current+'"]');
+                        if(navBtn)navBtn.classList.toggle('is-verified',mode==='verify');
                         syncFooterVerify(node);
                     }catch(error){
                         notify('error',mode==='unverify'?'@lang('Unable to unverify this question. Please try again.')':'@lang('Unable to verify this question. Please try again.')');

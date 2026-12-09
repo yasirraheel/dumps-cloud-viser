@@ -128,6 +128,18 @@ class ExamController extends Controller {
             }
         }
 
+        $verifiedQuestionIds = Question::whereIn('id', $flowQuestionIds)
+            ->whereNotNull('verified_at')
+            ->pluck('id')
+            ->map(fn ($verifiedId) => (string) $verifiedId)
+            ->all();
+        $sessionVerified = [];
+        foreach ($flowQuestionIds as $flowIndex => $questionId) {
+            if (in_array((string) $questionId, $verifiedQuestionIds, true)) {
+                $sessionVerified[] = $flowIndex;
+            }
+        }
+
         $sessionAnswers    = $attendExam->session_answers ?? [];
         $sessionAnswerData = $attendExam->session_answer_data ?? [];
         $sessionIndex      = max(0, min($questionCount - 1, (int) ($attendExam->current_question ?? 0)));
@@ -170,7 +182,7 @@ class ExamController extends Controller {
         return view('Template::user.exams.start', compact(
             'pageTitle', 'exam', 'attendExam', 'question', 'questionCount', 'savedAnswer', 'savedDragData',
             'sessionIndex', 'sessionRemaining', 'sessionPaused', 'sessionFlagged', 'sessionRevealed', 'sessionAttempted', 'answeredIndexes',
-            'sessionCommitted', 'sessionIncorrect', 'settings', 'showAnswers', 'showLiveScore', 'timerLabel', 'liveScore', 'dragFeedback', 'availableQuestionCount',
+            'sessionCommitted', 'sessionIncorrect', 'sessionVerified', 'settings', 'showAnswers', 'showLiveScore', 'timerLabel', 'liveScore', 'dragFeedback', 'availableQuestionCount',
             'examAccessToken', 'examAccessTokenExpires', 'examSecurityEnabled', 'securityWatermarkSettings'
         ));
     }

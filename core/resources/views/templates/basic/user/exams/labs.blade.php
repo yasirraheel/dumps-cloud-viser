@@ -1016,14 +1016,16 @@
                 const chromeH = (head ? head.offsetHeight : 46) + (toolbar ? toolbar.offsetHeight : 50) + 42;
                 const maxW = Math.max(200, Math.floor(window.innerWidth * 0.92) - chromeW);
                 const maxH = Math.max(160, Math.floor(window.innerHeight * 0.88) - chromeH);
+                const openMaxW = Math.min(maxW, Math.max(180, Math.floor(window.innerWidth * 0.25)));
+                const openMaxH = Math.min(maxH, Math.max(140, Math.floor(window.innerHeight * 0.30)));
                 let targetW;
                 if (sourceModalDisplaySize && sourceModalDisplaySize.width > 0) {
-                    targetW = Math.min(sourceModalDisplaySize.width, maxW);
+                    targetW = Math.min(sourceModalDisplaySize.width, openMaxW);
                     const targetH = targetW * (sourceModalImg.naturalHeight / sourceModalImg.naturalWidth);
-                    const hCap = sourceModalDisplaySize.height > 0 ? Math.min(sourceModalDisplaySize.height, maxH) : maxH;
+                    const hCap = sourceModalDisplaySize.height > 0 ? Math.min(sourceModalDisplaySize.height, openMaxH) : openMaxH;
                     if (targetH > hCap) targetW = hCap * (sourceModalImg.naturalWidth / sourceModalImg.naturalHeight);
                 } else {
-                    const scale = Math.min(1, maxW / sourceModalImg.naturalWidth, maxH / sourceModalImg.naturalHeight);
+                    const scale = Math.min(1, openMaxW / sourceModalImg.naturalWidth, openMaxH / sourceModalImg.naturalHeight);
                     targetW = sourceModalImg.naturalWidth * scale;
                 }
                 sourceModalBox.style.width = Math.round(targetW + chromeW) + 'px';
