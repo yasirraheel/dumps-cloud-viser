@@ -31,10 +31,21 @@
         ? (\Illuminate\Support\Str::startsWith($originalSourceImage, ['http://', 'https://']) ? $originalSourceImage : asset($originalSourceImage))
         : null;
     $isVerified = !empty($question->verified_at);
+    $originalNo = 0;
+    $sourceBase = basename((string) ($question->original_source_image ?? ''));
+    if (preg_match('/^d(\d+)\./i', $sourceBase, $m) || preg_match('/^(\d+)\./', $sourceBase, $m) || preg_match('/q(\d+)[-_]/i', $sourceBase, $m)) {
+        $originalNo = (int) $m[1];
+    }
+    if ($originalNo <= 0 && preg_match('/(\d+)/', (string) ($question->question_no ?? ''), $m)) {
+        $originalNo = (int) $m[1];
+    }
+    if ($originalNo <= 0) {
+        $originalNo = (int) ($question->sort_order ?? 0);
+    }
 @endphp
 
 <article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" data-verify-can="{{ $canViewOriginalSource ? '1' : '0' }}" data-verify-verified="{{ $isVerified ? '1' : '0' }}"@if ($canViewOriginalSource) data-verify-url="{{ $verifyUrl ?? '' }}" data-unverify-url="{{ $unverifyUrl ?? '' }}"@endif id="question-{{ $question->id }}">
-    <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span>@if ((int) ($question->sort_order ?? 0) > 0)<span class="question-original-order">@lang('Original') #{{ (int) $question->sort_order }}</span>@endif<span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif</div>
+    <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span>@if ($originalNo > 0)<span class="question-original-order">@lang('Original') #{{ $originalNo }}</span>@endif<span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif</div>
     @if ($questionTitleIsList)
         <div class="exam-qsn-title exam-qsn-title--structured">
             <p>{{ $questionTitleIntro }}</p>
