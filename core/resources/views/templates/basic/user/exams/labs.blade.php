@@ -1511,11 +1511,29 @@
                 }
             });
 
+            const examToastWrapperClasses = ['iziToast-wrapper-topRight', 'iziToast-wrapper-topCenter'];
+            const syncExamToastWrappers = () => {
+                if (!rootEl) return;
+                const inFullscreen = document.fullscreenElement === rootEl;
+                document.querySelectorAll('.iziToast-wrapper').forEach(wrapper => {
+                    if (inFullscreen) { if (wrapper.parentElement !== rootEl) rootEl.appendChild(wrapper); }
+                    else if (wrapper.parentElement && wrapper.parentElement !== document.body) document.body.appendChild(wrapper);
+                });
+                if (!inFullscreen) return;
+                examToastWrapperClasses.forEach(positionClass => {
+                    if (document.querySelector('.iziToast-wrapper.' + positionClass)) return;
+                    const wrapper = document.createElement('div');
+                    wrapper.classList.add('iziToast-wrapper', positionClass);
+                    rootEl.appendChild(wrapper);
+                });
+            };
+
             fullscreenBtn?.addEventListener('click', () => {
                 if (!document.fullscreenElement) rootEl.requestFullscreen?.().catch(() => {});
                 else document.exitFullscreen?.().catch(() => {});
             });
             document.addEventListener('fullscreenchange', () => {
+                syncExamToastWrappers();
                 const isFs = document.fullscreenElement === rootEl;
                 if (isFs) hasEnteredFullscreen = true;
                 else if (examSecurityEnabled && hasEnteredFullscreen) {

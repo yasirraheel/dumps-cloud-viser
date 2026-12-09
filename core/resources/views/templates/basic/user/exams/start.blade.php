@@ -368,6 +368,22 @@
                 let fallbackFullscreen=false;
                 const nativeFullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement||null;
                 const isExamFullscreen=()=>fallbackFullscreen||nativeFullscreenElement()===examSurface;
+                const examToastWrapperClasses=['iziToast-wrapper-topRight','iziToast-wrapper-topCenter'];
+                const syncExamToastWrappers=()=>{
+                    if(!examSurface)return;
+                    const inFullscreen=isExamFullscreen();
+                    document.querySelectorAll('.iziToast-wrapper').forEach(wrapper=>{
+                        if(inFullscreen){if(wrapper.parentElement!==examSurface)examSurface.appendChild(wrapper)}
+                        else if(wrapper.parentElement&&wrapper.parentElement!==document.body)document.body.appendChild(wrapper);
+                    });
+                    if(!inFullscreen)return;
+                    examToastWrapperClasses.forEach(positionClass=>{
+                        if(document.querySelector('.iziToast-wrapper.'+positionClass))return;
+                        const wrapper=document.createElement('div');
+                        wrapper.classList.add('iziToast-wrapper',positionClass);
+                        examSurface.appendChild(wrapper);
+                    });
+                };
                 const requestExamFullscreen=()=>{
                     const target=examSurface||document.documentElement;
                     const request=target?.requestFullscreen||target?.webkitRequestFullscreen||target?.msRequestFullscreen;
@@ -386,6 +402,7 @@
                     document.documentElement.classList.add('has-exam-fullscreen-fallback');
                     document.body.classList.add('has-exam-fullscreen-fallback');
                     hasEnteredFullscreen=true;
+                    syncExamToastWrappers();
                     syncFullscreenToggle();
                 };
                 const leaveFallbackFullscreen=()=>{
@@ -394,6 +411,7 @@
                     document.documentElement.classList.remove('has-exam-fullscreen-fallback');
                     document.body.classList.remove('has-exam-fullscreen-fallback');
                     hasEnteredFullscreen=false;
+                    syncExamToastWrappers();
                     syncFullscreenToggle();
                 };
                 function syncFullscreenToggle(){
@@ -423,6 +441,7 @@
                     finally{hideActionLoader()}
                 });
                 const handleFullscreenChange=()=>{
+                    syncExamToastWrappers();
                     syncFullscreenToggle();
                     const isFullscreen=isExamFullscreen();
                     if(isFullscreen){
