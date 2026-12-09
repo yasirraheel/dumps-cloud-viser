@@ -145,6 +145,9 @@
                                     <div class="lab-pane-box lab-pane-topo">
                                         <div class="lab-pane-head">
                                             <span>@lang('Lab') #<b id="labTopoNumber">1</b> &middot; @lang('Topology')</span>
+                                            <button type="button" class="btn btn--sm btn-outline--info d-none" id="labTopoOriginalBtn" data-source-open data-source-url="" data-source-title="@lang('Original Source') - @lang('Topology')">
+                                                <i class="las la-file-image" aria-hidden="true"></i> @lang('Original Source')
+                                            </button>
                                             <div class="lab-topo-controls">
                                                 <button type="button" id="topoZoomOut" title="Zoom Out">&minus;</button>
                                                 <span id="topoZoomLabel">100%</span>
@@ -173,16 +176,6 @@
                                 </div>
                             </div>
 
-                            {{-- Original sources for this lab, same system as the question banks --}}
-                            <section class="lab-original-section mt-3" id="labOriginalSection" aria-label="@lang('Original source')" hidden>
-                                <div class="lab-pane-box">
-                                    <div class="lab-pane-head">
-                                        <span>@lang('Original Source')</span>
-                                        <small class="opacity-75">@lang('Unedited exhibit, as supplied with the bank')</small>
-                                    </div>
-                                    <div id="labOriginalBody" class="d-flex flex-column gap-3"></div>
-                                </div>
-                            </section>
                         </div>
                     </div>
 
@@ -192,12 +185,6 @@
                             <span>@lang('Previous')</span>
                         </button>
                         <div class="exam-flow-center-actions">
-                            <button type="button" class="btn btn--sm btn-outline--info d-none" id="labOriginalToggle"
-                                data-open-label="@lang('Hide Original Source')" data-closed-label="@lang('Original Source')"
-                                aria-expanded="false" aria-controls="labOriginalSection">
-                                <i class="las la-file-image" aria-hidden="true"></i>
-                                <span id="labOriginalToggleLabel">@lang('Original Source')</span>
-                            </button>
                             @if ($showAnswers)
                                 <button type="button" class="btn btn--sm btn-outline--info" id="labToggleAllSolutions">
                                     <i class="las la-lightbulb" aria-hidden="true"></i>
@@ -289,11 +276,96 @@
                 </div>
             </div>
         </div>
+
+        {{-- Original Source Modal: one draggable, zoomable viewer for every lab image --}}
+        <div class="source-modal" id="labSourceModal" hidden>
+            <div class="source-modal__box" data-source-modal-box>
+                <div class="source-modal__head" data-source-modal-drag>
+                    <strong class="source-modal__title" data-source-modal-title>@lang('Original Source')</strong>
+                    <button type="button" class="btn btn--dark btn--sm source-modal__close" data-source-modal-close aria-label="@lang('Close')"><i class="las la-times" aria-hidden="true"></i></button>
+                </div>
+                <section class="exam-image-viewer exam-source-viewer" data-exam-image-viewer data-zoom="1" aria-label="@lang('Original source image')">
+                    <div class="exam-image-toolbar">
+                        <strong class="exam-image-title">@lang('Original Source')</strong>
+                        <div class="exam-image-controls">
+                            <button type="button" class="btn btn--dark btn--sm" data-zoom-action="out" aria-label="@lang('Zoom out')" title="@lang('Zoom out')">&minus;</button>
+                            <span class="exam-image-zoom-level" data-zoom-level aria-live="polite">100%</span>
+                            <button type="button" class="btn btn--dark btn--sm" data-zoom-action="in" aria-label="@lang('Zoom in')" title="@lang('Zoom in')">+</button>
+                            <button type="button" class="btn btn--dark btn--sm" data-zoom-action="reset">@lang('Reset')</button>
+                        </div>
+                    </div>
+                    <div class="exam-exhibit exam-image-frame" data-image-state="loading" aria-busy="true">
+                        <div class="exam-image-loader" data-image-loader role="status" aria-live="polite">
+                            <span class="exam-image-loader__spinner" aria-hidden="true"></span>
+                            <span data-image-loader-label>@lang('Loading original source')</span>
+                        </div>
+                        <img src="" alt="@lang('Original source')" data-zoom-image>
+                    </div>
+                </section>
+            </div>
+        </div>
     </section>
 @endsection
 
 @push('style')
     <style>
+        .lab-original-row {
+            margin: 6px 0 2px;
+        }
+        .source-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 2100;
+            pointer-events: none;
+        }
+        .source-modal[hidden] {
+            display: none;
+        }
+        .source-modal__box {
+            pointer-events: auto;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: min(880px, 92vw);
+            max-height: 92dvh;
+            display: flex;
+            flex-direction: column;
+            border-radius: 12px;
+            border: 1px solid hsl(var(--white) / 0.16);
+            background: hsl(var(--black, 0 0% 6%) / 0.97);
+            box-shadow: 0 24px 60px hsl(0 0% 0% / 0.55);
+            overflow: hidden;
+        }
+        .source-modal__box.is-dragged {
+            transform: none;
+        }
+        .source-modal__head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-bottom: 1px solid hsl(var(--white) / 0.12);
+            cursor: move;
+            touch-action: none;
+            user-select: none;
+        }
+        .source-modal__title {
+            font-size: 0.9rem;
+            color: hsl(var(--base));
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .source-modal .exam-image-frame {
+            max-height: calc(92dvh - 130px);
+            overflow: auto;
+        }
+        @media (max-width: 575px) {
+            .source-modal__box {
+                width: 94vw;
+            }
+        }
         .lab-split-grid {
             display: grid;
             grid-template-columns: minmax(0, 48%) minmax(0, 52%);
@@ -607,6 +679,7 @@
             const taskZoomControls = document.getElementById('taskZoomControls');
             const topoStage = document.getElementById('labTopoStage');
             const topoImg = document.getElementById('labTopoImg');
+            const topoOrigBtn = document.getElementById('labTopoOriginalBtn');
             const topoZoomLabel = document.getElementById('topoZoomLabel');
             const solScrollEl = document.getElementById('labSolutionScroll');
             const revealedCountEl = document.getElementById('labRevealedCount');
@@ -690,15 +763,17 @@
 
                     let imgsHtml = '';
                     if (solImgs.length > 0) {
+                        const sOrigs = lab.solution_originals?.[tIdx] || [];
+                        const origBtn = (i) => sOrigs[i] ? `<div class="lab-original-row"><button type="button" class="btn btn--sm btn-outline--info" data-source-open data-source-url="${escapeHtml(sOrigs[i])}" data-source-title="@lang('Original Source') - ${escapeHtml(task.label || `Task ${tIdx + 1}`)} - @lang('Solution')"><i class="las la-file-image" aria-hidden="true"></i> @lang('Original Source')</button></div>` : '';
                         imgsHtml = `<div class="lab-solution-strip">` + solImgs.map((img, i) => {
                             if (i === 0 && task.solutionSlice && task.solutionWidth && task.solutionHeight) {
                                 const s = task.solutionSlice;
                                 const imgW = `${(task.solutionWidth / s.width) * 100}%`;
                                 const tx = `${(s.x / task.solutionWidth) * -100}%`;
                                 const ty = `${(s.y / task.solutionHeight) * -100}%`;
-                                return `<div class="lab-solution-slice" style="aspect-ratio: ${s.width} / ${s.height};"><img src="${escapeHtml(img)}" alt="Solution" style="width:${imgW};max-width:none;transform:translate(${tx},${ty});"></div>`;
+                                return `<div class="lab-solution-slice" style="aspect-ratio: ${s.width} / ${s.height};"><img src="${escapeHtml(img)}" alt="Solution" style="width:${imgW};max-width:none;transform:translate(${tx},${ty});"></div>` + origBtn(i);
                             }
-                            return `<img src="${escapeHtml(img)}" alt="Solution ${i + 1}" loading="lazy">`;
+                            return `<img src="${escapeHtml(img)}" alt="Solution ${i + 1}" loading="lazy">` + origBtn(i);
                         }).join('') + `</div>`;
                     }
 
@@ -716,29 +791,54 @@
                 solScrollEl.innerHTML = html;
             }
 
-            const origToggleBtn = document.getElementById('labOriginalToggle');
-            const origToggleLabel = document.getElementById('labOriginalToggleLabel');
-            const origSection = document.getElementById('labOriginalSection');
-            const origBodyEl = document.getElementById('labOriginalBody');
-            let originalsOpen = false;
+            const sourceModal = document.getElementById('labSourceModal');
+            const sourceModalBox = sourceModal?.querySelector('[data-source-modal-box]');
+            const sourceModalTitle = sourceModal?.querySelector('[data-source-modal-title]');
+            const sourceModalImg = sourceModal?.querySelector('[data-zoom-image]');
+            const sourceModalFrame = sourceModal?.querySelector('.exam-image-frame');
+            const sourceModalLoader = sourceModal?.querySelector('[data-image-loader]');
 
-            function updateOrigToggleLabel() {
-                if (!origToggleBtn) return;
-                origToggleBtn.setAttribute('aria-expanded', String(originalsOpen));
-                if (origToggleLabel) origToggleLabel.textContent = originalsOpen ? origToggleBtn.dataset.openLabel : origToggleBtn.dataset.closedLabel;
+            function openLabSourceModal(url, title) {
+                if (!sourceModal || !url) return;
+                if (sourceModalTitle) sourceModalTitle.textContent = title || '@lang("Original Source")';
+                if (sourceModalBox) {
+                    sourceModalBox.classList.remove('is-dragged');
+                    sourceModalBox.style.left = '';
+                    sourceModalBox.style.top = '';
+                }
+                if (sourceModalFrame) {
+                    sourceModalFrame.dataset.imageState = 'loading';
+                    sourceModalFrame.setAttribute('aria-busy', 'true');
+                }
+                if (sourceModalLoader) {
+                    sourceModalLoader.hidden = false;
+                    sourceModalLoader.classList.remove('is-error');
+                    const lbl = sourceModalLoader.querySelector('[data-image-loader-label]');
+                    if (lbl) lbl.textContent = '@lang("Loading original source")';
+                }
+                if (sourceModalImg) {
+                    sourceModalImg.onload = () => {
+                        if (sourceModalFrame) { sourceModalFrame.dataset.imageState = 'ready'; sourceModalFrame.setAttribute('aria-busy', 'false'); }
+                        if (sourceModalLoader) sourceModalLoader.hidden = true;
+                    };
+                    sourceModalImg.onerror = () => {
+                        if (sourceModalFrame) sourceModalFrame.dataset.imageState = 'error';
+                        if (sourceModalLoader) {
+                            sourceModalLoader.hidden = false;
+                            sourceModalLoader.classList.add('is-error');
+                            const lbl = sourceModalLoader.querySelector('[data-image-loader-label]');
+                            if (lbl) lbl.textContent = '@lang("Original source could not be loaded")';
+                        }
+                    };
+                    sourceModalImg.src = url;
+                    if (sourceModalImg.complete && sourceModalImg.naturalWidth > 0) sourceModalImg.onload();
+                }
+                sourceModal.hidden = false;
+                sourceModal.querySelector('[data-zoom-action="reset"]')?.click();
             }
 
-            function labOriginalsFor(index) {
-                const lab = labs[index];
-                if (!lab) return [];
-                const out = [];
-                if (lab.topology_original) out.push({ label: '@lang("Topology")', url: lab.topology_original });
-                (Array.isArray(lab.tasks) ? lab.tasks : []).forEach((task, tIdx) => {
-                    const tLabel = task?.label || `Task ${tIdx + 1}`;
-                    (lab.task_originals?.[tIdx] || []).forEach((url, i) => out.push({ label: `${tLabel} - @lang("Task exhibit")${(lab.task_originals[tIdx] || []).length > 1 ? ' ' + (i + 1) : ''}`, url }));
-                    (lab.solution_originals?.[tIdx] || []).forEach((url, i) => out.push({ label: `${tLabel} - @lang("Solution")${(lab.solution_originals[tIdx] || []).length > 1 ? ' ' + (i + 1) : ''}`, url }));
-                });
-                return out;
+            function closeLabSourceModal() {
+                if (sourceModal) sourceModal.hidden = true;
             }
 
             function bindOriginalViewers(root) {
@@ -825,46 +925,43 @@
                 });
             }
 
-            function renderOriginals() {
-                if (!origSection || !origBodyEl) return;
-                const items = labOriginalsFor(currentIndex);
-                if (origToggleBtn) origToggleBtn.classList.toggle('d-none', items.length === 0);
-                if (items.length === 0) {
-                    originalsOpen = false;
-                    origSection.hidden = true;
-                    origBodyEl.innerHTML = '';
-                    updateOrigToggleLabel();
-                    return;
+            if (sourceModal && sourceModalBox) {
+                bindOriginalViewers(sourceModal);
+                sourceModal.querySelector('[data-source-modal-close]')?.addEventListener('click', closeLabSourceModal);
+                document.addEventListener('keydown', e => {
+                    if (e.key === 'Escape' && !sourceModal.hidden) closeLabSourceModal();
+                });
+                const dragHead = sourceModal.querySelector('[data-source-modal-drag]');
+                if (dragHead) {
+                    let dragState = null;
+                    dragHead.addEventListener('pointerdown', e => {
+                        if (e.target.closest('button') || e.button !== 0) return;
+                        const rect = sourceModalBox.getBoundingClientRect();
+                        sourceModalBox.classList.add('is-dragged');
+                        sourceModalBox.style.left = rect.left + 'px';
+                        sourceModalBox.style.top = rect.top + 'px';
+                        dragState = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+                        dragHead.setPointerCapture(e.pointerId);
+                        e.preventDefault();
+                    });
+                    dragHead.addEventListener('pointermove', e => {
+                        if (!dragState) return;
+                        const rect = sourceModalBox.getBoundingClientRect();
+                        const maxX = Math.max(0, window.innerWidth - rect.width);
+                        const maxY = Math.max(0, window.innerHeight - 40);
+                        sourceModalBox.style.left = Math.min(Math.max(0, e.clientX - dragState.dx), maxX) + 'px';
+                        sourceModalBox.style.top = Math.min(Math.max(0, e.clientY - dragState.dy), maxY) + 'px';
+                    });
+                    const endDrag = () => { dragState = null; };
+                    dragHead.addEventListener('pointerup', endDrag);
+                    dragHead.addEventListener('pointercancel', endDrag);
                 }
-                origBodyEl.innerHTML = items.map(item => `
-                    <section class="exam-image-viewer exam-source-viewer" data-exam-image-viewer data-zoom="1" aria-label="@lang('Original source image')">
-                        <div class="exam-image-toolbar">
-                            <strong class="exam-image-title">@lang('Original Source') - ${escapeHtml(item.label)}</strong>
-                            <div class="exam-image-controls">
-                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="out" aria-label="@lang('Zoom out')" title="@lang('Zoom out')">&minus;</button>
-                                <span class="exam-image-zoom-level" data-zoom-level aria-live="polite">100%</span>
-                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="in" aria-label="@lang('Zoom in')" title="@lang('Zoom in')">+</button>
-                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="reset">@lang('Reset')</button>
-                            </div>
-                        </div>
-                        <div class="exam-exhibit exam-image-frame" data-image-state="loading" aria-busy="true">
-                            <div class="exam-image-loader" data-image-loader role="status" aria-live="polite">
-                                <span class="exam-image-loader__spinner" aria-hidden="true"></span>
-                                <span data-image-loader-label>@lang('Loading original source')</span>
-                            </div>
-                            <img src="${escapeHtml(item.url)}" alt="@lang('Original source')" data-zoom-image loading="lazy">
-                        </div>
-                    </section>`).join('');
-                bindOriginalViewers(origBodyEl);
-                origSection.hidden = !originalsOpen;
-                updateOrigToggleLabel();
             }
 
-            origToggleBtn?.addEventListener('click', () => {
-                originalsOpen = !originalsOpen;
-                if (origSection) origSection.hidden = !originalsOpen;
-                updateOrigToggleLabel();
-                if (originalsOpen) origSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            document.addEventListener('click', e => {
+                const btn = e.target.closest('[data-source-open]');
+                if (!btn) return;
+                openLabSourceModal(btn.dataset.sourceUrl || '', btn.dataset.sourceTitle || '@lang("Original Source")');
             });
 
             function renderLab(index) {
@@ -894,11 +991,12 @@
                 const tasks = Array.isArray(lab.tasks) ? lab.tasks : [];
                 let tHtml = '';
                 let hasTaskImgs = false;
-                tasks.forEach((task) => {
+                tasks.forEach((task, tIdx) => {
                     const stmt = (task.taskText || task.text || '').trim();
                     const tImgs = getImages(task, 'taskImages', 'taskImage');
                     if (tImgs.length > 0) hasTaskImgs = true;
-                    tHtml += `${stmt ? `<div class="lab-task-statement">${escapeHtml(stmt)}</div>` : ''}${tImgs.map(img => `<div class="lab-task-stage"><img src="${escapeHtml(img)}" alt="Task exhibit" loading="lazy"></div>`).join('')}`;
+                    const tOrigs = lab.task_originals?.[tIdx] || [];
+                    tHtml += `${stmt ? `<div class="lab-task-statement">${escapeHtml(stmt)}</div>` : ''}${tImgs.map((img, imgIdx) => `<div class="lab-task-stage"><img src="${escapeHtml(img)}" alt="Task exhibit" loading="lazy"></div>${tOrigs[imgIdx] ? `<div class="lab-original-row"><button type="button" class="btn btn--sm btn-outline--info" data-source-open data-source-url="${escapeHtml(tOrigs[imgIdx])}" data-source-title="@lang('Original Source') - ${escapeHtml(task.label || `Task ${tIdx + 1}`)}"><i class="las la-file-image" aria-hidden="true"></i> @lang('Original Source')</button></div>` : ''}`).join('')}`;
                 });
                 taskListEl.innerHTML = tHtml || `<p class="mb-0 opacity-75">@lang('No tasks configured.')</p>`;
                 if (taskZoomControls) taskZoomControls.classList.toggle('d-none', !hasTaskImgs);
@@ -919,7 +1017,10 @@
                 });
 
                 renderSolutions();
-                renderOriginals();
+                if (topoOrigBtn) {
+                    topoOrigBtn.classList.toggle('d-none', !lab.topology_original);
+                    topoOrigBtn.dataset.sourceUrl = lab.topology_original || '';
+                }
                 if (document.fullscreenElement === rootEl) {
                     rootEl.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {

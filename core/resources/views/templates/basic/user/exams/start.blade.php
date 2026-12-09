@@ -63,7 +63,7 @@
                 <div class="exam-flow-layout">
                     <main class="exam-flow-main">
                         <div id="examQuestionContainer">
-                            @include('Template::user.exams.partials.question', ['question' => $question, 'questionIndex' => $sessionIndex, 'savedAnswer' => $savedAnswer, 'savedDragData' => $savedDragData, 'revealed' => in_array($sessionIndex, $sessionRevealed), 'dragFeedback' => $dragFeedback])
+                            @include('Template::user.exams.partials.question', ['question' => $question, 'questionIndex' => $sessionIndex, 'savedAnswer' => $savedAnswer, 'savedDragData' => $savedDragData, 'revealed' => in_array($sessionIndex, $sessionRevealed), 'dragFeedback' => $dragFeedback, 'verifyUrl' => route('user.exam.question.verify', $attendExam->id, false)])
                         </div>
 
                         <div class="exam-flow-footer"><button type="button" class="btn btn--dark" id="previousQuestion"><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button><div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button></div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
@@ -118,11 +118,135 @@
                     </section>
                 </div>
             </form>
+            <div class="source-modal" id="sourceModal" hidden>
+                <div class="source-modal__box" data-source-modal-box>
+                    <div class="source-modal__head" data-source-modal-drag>
+                        <strong class="source-modal__title" data-source-modal-title>@lang('Original Source')</strong>
+                        <button type="button" class="btn btn--dark btn--sm source-modal__close" data-source-modal-close aria-label="@lang('Close')"><i class="las la-times" aria-hidden="true"></i></button>
+                    </div>
+                    <section class="exam-image-viewer exam-source-viewer" data-exam-image-viewer data-zoom="1" aria-label="@lang('Original source image')">
+                        <div class="exam-image-toolbar">
+                            <strong class="exam-image-title">@lang('Original Source')</strong>
+                            <div class="exam-image-controls">
+                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="out" aria-label="@lang('Zoom out')" title="@lang('Zoom out')">−</button>
+                                <span class="exam-image-zoom-level" data-zoom-level aria-live="polite">100%</span>
+                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="in" aria-label="@lang('Zoom in')" title="@lang('Zoom in')">+</button>
+                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="reset">@lang('Reset')</button>
+                            </div>
+                        </div>
+                        <div class="exam-exhibit exam-image-frame" data-image-state="loading" aria-busy="true">
+                            <div class="exam-image-loader" data-image-loader role="status" aria-live="polite">
+                                <span class="exam-image-loader__spinner" aria-hidden="true"></span>
+                                <span data-image-loader-label>@lang('Loading original source')</span>
+                            </div>
+                            <img src="" alt="@lang('Original source')" data-zoom-image>
+                        </div>
+                    </section>
+                </div>
+            </div>
         </div>
     </section>
 @endsection
 
 
+
+@push('style')
+    <style>
+        .question-original-order {
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            color: hsl(var(--white) / 0.55);
+        }
+        .question-verify-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid hsl(var(--white) / 0.16);
+        }
+        .question-verify-badge.is-verified {
+            color: hsl(142 70% 55%);
+            border-color: hsl(142 70% 45% / 0.5);
+            background: hsl(142 70% 45% / 0.12);
+        }
+        .question-verify-badge.is-unverified {
+            color: hsl(38 92% 60%);
+            border-color: hsl(38 92% 50% / 0.45);
+            background: hsl(38 92% 50% / 0.1);
+        }
+        .exam-verify-row {
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .exam-verify-meta {
+            font-size: 0.78rem;
+            color: hsl(var(--white) / 0.6);
+        }
+        .source-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 2100;
+            pointer-events: none;
+        }
+        .source-modal[hidden] {
+            display: none;
+        }
+        .source-modal__box {
+            pointer-events: auto;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: min(880px, 92vw);
+            max-height: 92dvh;
+            display: flex;
+            flex-direction: column;
+            border-radius: 12px;
+            border: 1px solid hsl(var(--white) / 0.16);
+            background: hsl(var(--black, 0 0% 6%) / 0.97);
+            box-shadow: 0 24px 60px hsl(0 0% 0% / 0.55);
+            overflow: hidden;
+        }
+        .source-modal__box.is-dragged {
+            transform: none;
+        }
+        .source-modal__head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-bottom: 1px solid hsl(var(--white) / 0.12);
+            cursor: move;
+            touch-action: none;
+            user-select: none;
+        }
+        .source-modal__title {
+            font-size: 0.9rem;
+            color: hsl(var(--base));
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .source-modal .exam-image-frame {
+            max-height: calc(92dvh - 130px);
+            overflow: auto;
+        }
+        @media (max-width: 575px) {
+            .source-modal__box {
+                width: 94vw;
+            }
+        }
+    </style>
+@endpush
 
 @push('script')
         <script>
@@ -942,17 +1066,127 @@
                         }));
                         update();
                     });
-                    root.querySelectorAll('[data-source-toggle]').forEach(button=>{
+                    root.querySelectorAll('[data-source-open]').forEach(button=>{
                         if(button.dataset.sourceBound)return;
-                        const panel=document.getElementById(button.getAttribute('aria-controls'));
-                        if(!panel)return;
                         button.dataset.sourceBound='true';
                         button.addEventListener('click',()=>{
-                            panel.hidden=!panel.hidden;
-                            button.setAttribute('aria-expanded',String(!panel.hidden));
-                            const label=button.querySelector('[data-source-toggle-label]');
-                            if(label)label.textContent=panel.hidden?button.dataset.closedLabel:button.dataset.openLabel;
+                            openSourceModal(button.dataset.sourceUrl||'',button.dataset.sourceTitle||'@lang('Original Source')');
                         });
+                    });
+                }
+                const sourceModal=document.getElementById('sourceModal');
+                const sourceModalBox=sourceModal?.querySelector('[data-source-modal-box]');
+                const sourceModalTitle=sourceModal?.querySelector('[data-source-modal-title]');
+                const sourceModalImg=sourceModal?.querySelector('[data-zoom-image]');
+                const sourceModalFrame=sourceModal?.querySelector('.exam-image-frame');
+                const sourceModalLoader=sourceModal?.querySelector('[data-image-loader]');
+                function openSourceModal(url,title){
+                    if(!sourceModal||!url)return;
+                    if(sourceModalTitle)sourceModalTitle.textContent=title||'@lang('Original Source')';
+                    if(sourceModalBox){
+                        sourceModalBox.classList.remove('is-dragged');
+                        sourceModalBox.style.left='';
+                        sourceModalBox.style.top='';
+                    }
+                    if(sourceModalFrame){
+                        sourceModalFrame.dataset.imageState='loading';
+                        sourceModalFrame.setAttribute('aria-busy','true');
+                    }
+                    if(sourceModalLoader){
+                        sourceModalLoader.hidden=false;
+                        sourceModalLoader.classList.remove('is-error');
+                        const lbl=sourceModalLoader.querySelector('[data-image-loader-label]');
+                        if(lbl)lbl.textContent='@lang('Loading original source')';
+                    }
+                    if(sourceModalImg){
+                        sourceModalImg.onload=()=>{
+                            if(sourceModalFrame){sourceModalFrame.dataset.imageState='ready';sourceModalFrame.setAttribute('aria-busy','false')}
+                            if(sourceModalLoader)sourceModalLoader.hidden=true;
+                        };
+                        sourceModalImg.onerror=()=>{
+                            if(sourceModalFrame)sourceModalFrame.dataset.imageState='error';
+                            if(sourceModalLoader){
+                                sourceModalLoader.hidden=false;
+                                sourceModalLoader.classList.add('is-error');
+                                const lbl=sourceModalLoader.querySelector('[data-image-loader-label]');
+                                if(lbl)lbl.textContent='@lang('Original source could not be loaded')';
+                            }
+                        };
+                        sourceModalImg.src=url;
+                        if(sourceModalImg.complete&&sourceModalImg.naturalWidth>0)sourceModalImg.onload();
+                    }
+                    sourceModal.hidden=false;
+                    sourceModal.querySelector('[data-zoom-action="reset"]')?.click();
+                }
+                function closeSourceModal(){
+                    if(sourceModal)sourceModal.hidden=true;
+                }
+                if(sourceModal&&sourceModalBox){
+                    bindImageViewers(sourceModal);
+                    sourceModal.querySelector('[data-source-modal-close]')?.addEventListener('click',closeSourceModal);
+                    document.addEventListener('keydown',event=>{
+                        if(event.key==='Escape'&&!sourceModal.hidden)closeSourceModal();
+                    });
+                    const dragHead=sourceModal.querySelector('[data-source-modal-drag]');
+                    if(dragHead){
+                        let dragState=null;
+                        dragHead.addEventListener('pointerdown',event=>{
+                            if(event.target.closest('button')||event.button!==0)return;
+                            const rect=sourceModalBox.getBoundingClientRect();
+                            sourceModalBox.classList.add('is-dragged');
+                            sourceModalBox.style.left=rect.left+'px';
+                            sourceModalBox.style.top=rect.top+'px';
+                            dragState={dx:event.clientX-rect.left,dy:event.clientY-rect.top};
+                            dragHead.setPointerCapture(event.pointerId);
+                            event.preventDefault();
+                        });
+                        dragHead.addEventListener('pointermove',event=>{
+                            if(!dragState)return;
+                            const rect=sourceModalBox.getBoundingClientRect();
+                            const maxX=Math.max(0,window.innerWidth-rect.width);
+                            const maxY=Math.max(0,window.innerHeight-40);
+                            sourceModalBox.style.left=Math.min(Math.max(0,event.clientX-dragState.dx),maxX)+'px';
+                            sourceModalBox.style.top=Math.min(Math.max(0,event.clientY-dragState.dy),maxY)+'px';
+                        });
+                        const endDrag=()=>{dragState=null};
+                        dragHead.addEventListener('pointerup',endDrag);
+                        dragHead.addEventListener('pointercancel',endDrag);
+                    }
+                }
+                function bindVerify(node){
+                    const button=node.querySelector('[data-verify-question]');
+                    if(!button||button.dataset.verifyBound)return;
+                    button.dataset.verifyBound='true';
+                    button.addEventListener('click',async ()=>{
+                        const url=button.dataset.verifyUrl;
+                        if(!url)return;
+                        button.disabled=true;
+                        try{
+                            const response=await fetch(url,{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({question_id:Number(button.dataset.verifyQuestion)})});
+                            const payload=await response.json().catch(()=>({}));
+                            if(!response.ok||!payload.success)throw new Error('Verify failed');
+                            if(payload.exam_access_token)examAccessToken=payload.exam_access_token;
+                            if(payload.exam_access_expires)examAccessExpires=payload.exam_access_expires;
+                            if(payload.csrf_token)csrfToken=payload.csrf_token;
+                            const badge=node.querySelector('[data-verify-badge]');
+                            if(badge){
+                                badge.classList.remove('is-unverified');
+                                badge.classList.add('is-verified');
+                                badge.innerHTML='<i class="las la-check-circle" aria-hidden="true"></i> '+'@lang('Verified')';
+                            }
+                            const row=node.querySelector('[data-verify-row]');
+                            if(row){
+                                const meta=document.createElement('span');
+                                meta.className='exam-verify-meta';
+                                meta.textContent='@lang('Verified by') '+(payload.verified_by_name||'')+(payload.verified_at_label?' · '+payload.verified_at_label:'');
+                                row.innerHTML='';
+                                row.appendChild(meta);
+                            }
+                            notify('success','@lang('Question marked as verified.')');
+                        }catch(error){
+                            button.disabled=false;
+                            notify('error','@lang('Unable to verify this question. Please try again.')');
+                        }
                     });
                 }
                 function bindCurrent(){
@@ -969,7 +1203,7 @@
                             refresh();persistSession()
                         })
                     });
-                    bindImageViewers(node);bindDrag();refresh();
+                    bindImageViewers(node);bindVerify(node);bindDrag();refresh();
                 }
                 async function loadQuestion(index,actionTitle='@lang('Loading question')'){
                     if(loading||index<0||index>=totalQuestions)return;

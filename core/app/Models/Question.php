@@ -11,6 +11,8 @@ class Question extends Model {
     protected $casts = [
         'answer_data' => 'array',
         'sort_order'  => 'integer',
+        'verified_by' => 'integer',
+        'verified_at' => 'datetime',
     ];
 
     public function options() {

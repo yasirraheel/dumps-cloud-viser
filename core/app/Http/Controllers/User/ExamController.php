@@ -10,6 +10,7 @@ use App\Models\Lab;
 use App\Models\ExamAnswer;
 use App\Models\GetCertificateUser;
 use App\Models\Question;
+use App\Models\User;
 use App\Support\ExamScoreCalculator;
 use App\Support\ExamSimulationSettings;
 use App\Support\ExamWatermarkSettings;
@@ -701,9 +702,49 @@ class ExamController extends Controller {
             'answered' => $savedAnswer !== null || !blank($savedDragData),
             'html' => view('Template::user.exams.partials.question', compact(
                 'exam', 'question', 'questionIndex', 'savedAnswer', 'savedDragData', 'revealed', 'showAnswers', 'dragFeedback'
-            ))->render(),
+            ) + ['verifyUrl' => route('user.exam.question.verify', $attendExam->id, false)])->render(),
             'revealed' => $revealed,
             'committed' => $committed,
+        ]);
+    }
+
+    public function verifyQuestion(Request $request, $id) {
+        $user = auth()->user();
+        abort_unless((bool) ($user?->can_view_original_source ?? false), 403, 'You are not authorized to verify questions.');
+        $attendExam = $this->activeAttempt($id);
+        $this->validateExamAccess($request, $attendExam);
+        $exam = Exam::active()->running()->whereKey($attendExam->exam_id)->firstOrFail();
+
+        $allQuestionIds = $this->attemptQuestionIds($exam, $attendExam);
+        $flowQuestionIds = $this->flowQuestionIds($allQuestionIds, $attendExam);
+        $questionId = (string) $request->input('question_id');
+        abort_unless(in_array($questionId, $flowQuestionIds, true), 422, 'Invalid question.');
+
+        $question = Question::whereKey($questionId)->firstOrFail();
+        if (!$question->verified_at) {
+            $question->verified_by = (int) $user->id;
+            $question->verified_at = now();
+            $question->save();
+        }
+
+        $verifier = $question->verified_by
+            ? User::whereKey($question->verified_by)->first(['firstname', 'lastname', 'username'])
+            : null;
+        $verifierName = $verifier
+            ? (trim(($verifier->firstname ?? '') . ' ' . ($verifier->lastname ?? '')) ?: ($verifier->username ?? ''))
+            : '';
+
+        [$freshAccessToken, $freshAccessExpires] = $this->examAccessCredentials($attendExam);
+
+        return response()->json([
+            'success' => true,
+            'verified' => true,
+            'question_id' => (int) $question->id,
+            'verified_by_name' => $verifierName,
+            'verified_at_label' => $question->verified_at?->format('d M Y, h:i A'),
+            'exam_access_token' => $freshAccessToken,
+            'exam_access_expires' => $freshAccessExpires,
+            'csrf_token' => csrf_token(),
         ]);
     }
 
@@ -1794,7 +1835,7 @@ class ExamController extends Controller {
             ->select([
                 'id', 'exam_id', 'title', 'question_type', 'explanation',
                 'duplicate_reference', 'exhibit_image', 'original_source_image', 'cli_snippet',
-                'answer_data', 'result_option_id', 'sort_order'
+                'answer_data', 'result_option_id', 'sort_order', 'verified_by', 'verified_at'
             ])
             ->with('options', function ($query) {
                 $query->active()->select(['id', 'question_id', 'title']);
@@ -1810,7 +1851,7 @@ class ExamController extends Controller {
             ->select([
                 'id', 'exam_id', 'title', 'question_type', 'explanation',
                 'duplicate_reference', 'exhibit_image', 'original_source_image', 'cli_snippet',
-                'answer_data', 'result_option_id', 'sort_order'
+                'answer_data', 'result_option_id', 'sort_order', 'verified_by', 'verified_at'
             ])
             ->with('options', function ($query) {
                 $query->active()->select(['id', 'question_id', 'title']);
@@ -1818,6 +1859,7 @@ class ExamController extends Controller {
             ->skip($index)
             ->firstOrFail();
     }
+
 
     private function scoreStoredAttempt(Collection $questions, Collection $answerRows, array $committedQuestionIndices, float $passingThreshold): array
     {

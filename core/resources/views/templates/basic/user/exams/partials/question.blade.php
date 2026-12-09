@@ -30,11 +30,33 @@
     $originalSourceUrl = $originalSourceImage
         ? (\Illuminate\Support\Str::startsWith($originalSourceImage, ['http://', 'https://']) ? $originalSourceImage : asset($originalSourceImage))
         : null;
-    $sourceViewerId = 'original-source-' . $question->id;
+    $isVerified = !empty($question->verified_at);
+    $verifierName = null;
+    $verifiedAtLabel = null;
+    if ($isVerified) {
+        $verifiedAtLabel = $question->verified_at instanceof \Carbon\Carbon
+            ? $question->verified_at->format('d M Y, h:i A')
+            : (string) $question->verified_at;
+        if ($canViewOriginalSource && !empty($question->verified_by)) {
+            $verifierUser = \App\Models\User::whereKey($question->verified_by)->first(['firstname', 'lastname', 'username']);
+            if ($verifierUser) {
+                $verifierName = trim(($verifierUser->firstname ?? '') . ' ' . ($verifierUser->lastname ?? '')) ?: ($verifierUser->username ?? null);
+            }
+        }
+    }
 @endphp
 
 <article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" id="question-{{ $question->id }}">
-    <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span><span>@lang('Question') {{ $questionIndex + 1 }}</span><span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif</div>
+    <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span>@if ((int) ($question->sort_order ?? 0) > 0)<span class="question-original-order">@lang('Original') #{{ (int) $question->sort_order }}</span>@endif<span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif @if ($isVerified)<span class="question-verify-badge is-verified" data-verify-badge><i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')</span>@else<span class="question-verify-badge is-unverified" data-verify-badge><i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')</span>@endif</div>
+    @if ($canViewOriginalSource)
+        <div class="exam-verify-row" data-verify-row>
+            @if ($isVerified)
+                <span class="exam-verify-meta">@lang('Verified by') {{ $verifierName ?: __('Unknown') }}@if ($verifiedAtLabel) &middot; {{ $verifiedAtLabel }}@endif</span>
+            @elseif (!empty($verifyUrl))
+                <button type="button" class="btn btn--sm btn-outline--success" data-verify-question="{{ $question->id }}" data-verify-url="{{ $verifyUrl }}"><i class="las la-check-circle" aria-hidden="true"></i> @lang('Mark as Verified')</button>
+            @endif
+        </div>
+    @endif
     @if ($questionTitleIsList)
         <div class="exam-qsn-title exam-qsn-title--structured">
             <p>{{ $questionTitleIntro }}</p>
@@ -71,29 +93,11 @@
     @endif
     @if ($originalSourceUrl)
         <div class="exam-source-toggle-row">
-            <button type="button" class="btn btn--sm exam-source-toggle" data-source-toggle data-open-label="@lang('Hide Original Source')" data-closed-label="@lang('Original Source')" aria-expanded="false" aria-controls="{{ $sourceViewerId }}">
+            <button type="button" class="btn btn--sm exam-source-toggle" data-source-open data-source-url="{{ $originalSourceUrl }}" data-source-title="@lang('Original Source')">
                 <i class="las la-file-image" aria-hidden="true"></i>
-                <span data-source-toggle-label>@lang('Original Source')</span>
+                <span>@lang('Original Source')</span>
             </button>
         </div>
-        <section class="exam-image-viewer exam-source-viewer" id="{{ $sourceViewerId }}" data-source-panel data-exam-image-viewer data-zoom="1" aria-label="@lang('Original source image')" hidden>
-            <div class="exam-image-toolbar">
-                <strong class="exam-image-title">@lang('Original Source')</strong>
-                <div class="exam-image-controls">
-                    <button type="button" class="btn btn--dark btn--sm" data-zoom-action="out" aria-label="@lang('Zoom out')" title="@lang('Zoom out')">−</button>
-                    <span class="exam-image-zoom-level" data-zoom-level aria-live="polite">100%</span>
-                    <button type="button" class="btn btn--dark btn--sm" data-zoom-action="in" aria-label="@lang('Zoom in')" title="@lang('Zoom in')">+</button>
-                    <button type="button" class="btn btn--dark btn--sm" data-zoom-action="reset">@lang('Reset')</button>
-                </div>
-            </div>
-            <div class="exam-exhibit exam-image-frame" data-image-state="loading" aria-busy="true">
-                <div class="exam-image-loader" data-image-loader role="status" aria-live="polite">
-                    <span class="exam-image-loader__spinner" aria-hidden="true"></span>
-                    <span data-image-loader-label>@lang('Loading original source')</span>
-                </div>
-                <img src="{{ $originalSourceUrl }}" alt="@lang('Original source for question :number', ['number' => $questionIndex + 1])" data-zoom-image>
-            </div>
-        </section>
     @endif
     @if ($question->cli_snippet)
         <pre class="exam-cli-snippet"><code>{{ $question->cli_snippet }}</code></pre>
