@@ -142,6 +142,7 @@
                             <img src="" alt="@lang('Original source')" data-zoom-image>
                         </div>
                     </section>
+                    <button type="button" class="source-modal__resize" data-source-modal-resize title="@lang('Resize')" aria-label="@lang('Resize')"></button>
                 </div>
             </div>
         </div>
@@ -251,6 +252,39 @@
         .source-modal .exam-image-frame {
             max-height: calc(85dvh - 130px);
             overflow: auto;
+        }
+        .source-modal__box.is-resized {
+            max-width: 96vw;
+            max-height: 92dvh;
+        }
+        .source-modal__box.is-resized .exam-image-viewer {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+        }
+        .source-modal__box.is-resized .exam-image-frame {
+            flex: 1 1 auto;
+            min-height: 0;
+            max-height: none;
+        }
+        .source-modal__resize {
+            position: absolute;
+            right: 1px;
+            bottom: 1px;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            border: 0;
+            background: repeating-linear-gradient(135deg, hsl(var(--white) / 0.38) 0, hsl(var(--white) / 0.38) 1.5px, transparent 1.5px, transparent 6.5px);
+            clip-path: polygon(100% 0, 100% 100%, 0 100%);
+            cursor: nwse-resize;
+            touch-action: none;
+            z-index: 5;
+            opacity: 0.75;
+        }
+        .source-modal__resize:hover {
+            opacity: 1;
         }
     </style>
 @endpush
@@ -1103,9 +1137,11 @@
                     if(sourceModalTitle)sourceModalTitle.textContent=title||'@lang('Original Source')';
                     if(sourceModalBox){
                         sourceModalBox.classList.remove('is-dragged');
+                        sourceModalBox.classList.remove('is-resized');
                         sourceModalBox.style.left='';
                         sourceModalBox.style.top='';
                         sourceModalBox.style.width='';
+                        sourceModalBox.style.height='';
                     }
                     if(sourceModalFrame){
                         sourceModalFrame.dataset.imageState='loading';
@@ -1171,6 +1207,33 @@
                         const endDrag=()=>{dragState=null};
                         dragHead.addEventListener('pointerup',endDrag);
                         dragHead.addEventListener('pointercancel',endDrag);
+                    }
+                    const resizeGrip=sourceModal.querySelector('[data-source-modal-resize]');
+                    if(resizeGrip){
+                        let resizeState=null;
+                        resizeGrip.addEventListener('pointerdown',event=>{
+                            if(event.button!==0)return;
+                            const rect=sourceModalBox.getBoundingClientRect();
+                            sourceModalBox.classList.add('is-dragged');
+                            sourceModalBox.style.left=rect.left+'px';
+                            sourceModalBox.style.top=rect.top+'px';
+                            sourceModalBox.style.width=rect.width+'px';
+                            sourceModalBox.style.height=rect.height+'px';
+                            sourceModalBox.classList.add('is-resized');
+                            resizeState={x:event.clientX,y:event.clientY,w:rect.width,h:rect.height,left:rect.left,top:rect.top};
+                            resizeGrip.setPointerCapture(event.pointerId);
+                            event.preventDefault();
+                        });
+                        resizeGrip.addEventListener('pointermove',event=>{
+                            if(!resizeState)return;
+                            const maxW=Math.max(320,Math.min(Math.floor(window.innerWidth*0.96),window.innerWidth-resizeState.left));
+                            const maxH=Math.max(240,Math.min(Math.floor(window.innerHeight*0.92),window.innerHeight-resizeState.top));
+                            sourceModalBox.style.width=Math.round(Math.min(Math.max(320,resizeState.w+event.clientX-resizeState.x),maxW))+'px';
+                            sourceModalBox.style.height=Math.round(Math.min(Math.max(240,resizeState.h+event.clientY-resizeState.y),maxH))+'px';
+                        });
+                        const endResize=()=>{resizeState=null};
+                        resizeGrip.addEventListener('pointerup',endResize);
+                        resizeGrip.addEventListener('pointercancel',endResize);
                     }
                 }
                 function bindVerify(node){

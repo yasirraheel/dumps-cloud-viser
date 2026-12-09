@@ -26,5 +26,7 @@ class Lab extends Model
         'tasks'        => 'array',
         'source_parts' => 'array',
         'metadata'     => 'array',
+        'verified_by'  => 'integer',
+        'verified_at'  => 'datetime',
     ];
 }

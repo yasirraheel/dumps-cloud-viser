@@ -863,6 +863,52 @@ class ExamController extends Controller {
         ]);
     }
 
+    public function verifyLab(Request $request, $id)
+    {
+        $user = auth()->user();
+        abort_unless((bool) ($user?->can_view_original_source ?? false), 403, 'You are not authorized to verify labs.');
+        $attendExam = $this->activeAttempt($id);
+        $this->validateExamAccess($request, $attendExam);
+        $exam = Exam::active()->running()->whereKey($attendExam->exam_id)->firstOrFail();
+        abort_unless($exam->isLabs(), 422, 'This attempt is not a labs exam.');
+
+        $labs = Lab::query()->orderBy('lab_number')->orderBy('id')->get();
+        abort_if($labs->isEmpty(), 404, 'No labs are currently available.');
+
+        $totalLabs = $labs->count();
+        $allowedLabCount = $user->plan?->questionLimitForExam($exam) ?? $totalLabs;
+        $allowedLabCount = max(1, min($totalLabs, (int) $allowedLabCount));
+        $labId = (string) $request->input('lab_id');
+        $lab = $labs->take($allowedLabCount)->firstWhere('id', $labId);
+        abort_unless($lab, 422, 'Invalid lab.');
+
+        if (!$lab->verified_at) {
+            $lab->verified_by = (int) $user->id;
+            $lab->verified_at = now();
+            $lab->save();
+        }
+
+        $verifier = $lab->verified_by
+            ? User::whereKey($lab->verified_by)->first(['firstname', 'lastname', 'username'])
+            : null;
+        $verifierName = $verifier
+            ? (trim(($verifier->firstname ?? '') . ' ' . ($verifier->lastname ?? '')) ?: ($verifier->username ?? ''))
+            : '';
+
+        [$freshAccessToken, $freshAccessExpires] = $this->examAccessCredentials($attendExam);
+
+        return response()->json([
+            'success' => true,
+            'verified' => true,
+            'lab_id' => $lab->id,
+            'verified_by_name' => $verifierName,
+            'verified_at_label' => $lab->verified_at?->format('d M Y, h:i A'),
+            'exam_access_token' => $freshAccessToken,
+            'exam_access_expires' => $freshAccessExpires,
+            'csrf_token' => csrf_token(),
+        ]);
+    }
+
     public function securityEvent(Request $request, $id)
     {
         $attempt = $this->activeAttempt($id);

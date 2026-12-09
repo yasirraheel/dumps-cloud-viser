@@ -40,7 +40,17 @@
             return file_exists(base_path('../' . $file)) ? asset($file) : null;
         };
 
-        $labsPayload = $labs->values()->map(function ($lab, $idx) use ($allowedLabCount, $labOriginalUrl) {
+        $labVerifierNames = [];
+        if ($canViewOriginalSource) {
+            $labVerifierIds = $labs->pluck('verified_by')->filter()->unique()->values()->all();
+            if ($labVerifierIds) {
+                foreach (\App\Models\User::whereIn('id', $labVerifierIds)->get(['id', 'firstname', 'lastname', 'username']) as $labVerifier) {
+                    $labVerifierNames[(int) $labVerifier->id] = trim(($labVerifier->firstname ?? '') . ' ' . ($labVerifier->lastname ?? '')) ?: ($labVerifier->username ?? '');
+                }
+            }
+        }
+
+        $labsPayload = $labs->values()->map(function ($lab, $idx) use ($allowedLabCount, $labOriginalUrl, $canViewOriginalSource, $labVerifierNames) {
             $tasks = is_array($lab->tasks) ? $lab->tasks : [];
             $pickImages = function ($task, $pluralKey, $singleKey) {
                 $arr = is_array($task[$pluralKey] ?? null) ? array_values(array_filter($task[$pluralKey])) : [];
@@ -70,9 +80,14 @@
                 'tasks' => $tasks,
                 'task_originals' => $taskOriginals,
                 'solution_originals' => $solutionOriginals,
+                'verified' => !empty($lab->verified_at),
+                'verified_by_name' => ($canViewOriginalSource && !empty($lab->verified_by)) ? ($labVerifierNames[(int) $lab->verified_by] ?? '') : '',
+                'verified_at_label' => !empty($lab->verified_at) ? ($lab->verified_at instanceof \Carbon\Carbon ? $lab->verified_at->format('d M Y, h:i A') : (string) $lab->verified_at) : '',
                 'locked' => ($idx + 1) > $allowedLabCount,
             ];
         })->all();
+
+        $initialLabVerified = (bool) ($labsPayload[$initialLabIndex ?? 0]['verified'] ?? false);
     @endphp
 
     <section class="exam-section exam-take-page exam-flow my-60" id="labSimulatorRoot">
@@ -145,6 +160,7 @@
                                     <div class="lab-pane-box lab-pane-topo">
                                         <div class="lab-pane-head">
                                             <span>@lang('Lab') #<b id="labTopoNumber">1</b> &middot; @lang('Topology')</span>
+                                            <span class="question-verify-badge {{ $initialLabVerified ? 'is-verified' : 'is-unverified' }}" id="labVerifyBadge" data-lab-verify-badge>@if ($initialLabVerified)<i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')@else<i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')@endif</span>
                                             <button type="button" class="btn btn--sm btn-outline--info lab-source-icon-btn d-none" id="labTopoOriginalBtn" data-source-open data-source-url="" data-source-title="@lang('Original Source') - @lang('Topology')" title="@lang('Original Source')" aria-label="@lang('Original Source')">
                                                 <i class="las la-file-image" aria-hidden="true"></i>
                                             </button>
@@ -156,6 +172,7 @@
                                                 <button type="button" id="topoBlurBtn" title="Blur/Show"><i class="las la-eye"></i></button>
                                             </div>
                                         </div>
+                                        <div class="exam-verify-row d-none" id="labVerifyRow" data-lab-verify-row></div>
                                         <div class="lab-topo-stage" id="labTopoStage">
                                             <img id="labTopoImg" src="" alt="Lab topology" loading="lazy">
                                         </div>
@@ -216,7 +233,7 @@
                                         <span>{{ $lab->lab_number ?: ($idx + 1) }}</span>
                                     </button>
                                 @else
-                                    <button type="button" class="question-nav-item {{ $idx === ($initialLabIndex ?? 0) ? 'is-current' : '' }}"
+                                    <button type="button" class="question-nav-item {{ $idx === ($initialLabIndex ?? 0) ? 'is-current' : '' }} {{ !empty($lab->verified_at) ? 'is-verified' : '' }}"
                                         data-lab-go="{{ $idx }}">
                                         {{ $lab->lab_number ?: ($idx + 1) }}
                                     </button>
@@ -226,6 +243,7 @@
                         <div class="exam-nav-legend">
                             <span class="legend-dot answered"></span> @lang('Viewed')
                             <span class="legend-dot review"></span> @lang('Review')
+                            <span class="legend-dot verified"></span> @lang('Verified')
                             <span class="legend-lock"><i class="las la-lock" aria-hidden="true"></i> @lang('Locked')</span>
                         </div>
                         @if ($allowedLabCount < $totalLabs)
@@ -302,6 +320,7 @@
                         <img src="" alt="@lang('Original source')" data-zoom-image>
                     </div>
                 </section>
+                <button type="button" class="source-modal__resize" data-source-modal-resize title="@lang('Resize')" aria-label="@lang('Resize')"></button>
             </div>
         </div>
     </section>
@@ -372,6 +391,92 @@
         .source-modal .exam-image-frame {
             max-height: calc(85dvh - 130px);
             overflow: auto;
+        }
+        .source-modal__box.is-resized {
+            max-width: 96vw;
+            max-height: 92dvh;
+        }
+        .source-modal__box.is-resized .exam-image-viewer {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+        }
+        .source-modal__box.is-resized .exam-image-frame {
+            flex: 1 1 auto;
+            min-height: 0;
+            max-height: none;
+        }
+        .source-modal__resize {
+            position: absolute;
+            right: 1px;
+            bottom: 1px;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            border: 0;
+            background: repeating-linear-gradient(135deg, hsl(var(--white) / 0.38) 0, hsl(var(--white) / 0.38) 1.5px, transparent 1.5px, transparent 6.5px);
+            clip-path: polygon(100% 0, 100% 100%, 0 100%);
+            cursor: nwse-resize;
+            touch-action: none;
+            z-index: 5;
+            opacity: 0.75;
+        }
+        .source-modal__resize:hover {
+            opacity: 1;
+        }
+        .question-verify-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid hsl(var(--white) / 0.16);
+        }
+        .question-verify-badge.is-verified {
+            color: hsl(142 70% 55%);
+            border-color: hsl(142 70% 45% / 0.5);
+            background: hsl(142 70% 45% / 0.12);
+        }
+        .question-verify-badge.is-unverified {
+            color: hsl(38 92% 60%);
+            border-color: hsl(38 92% 50% / 0.45);
+            background: hsl(38 92% 50% / 0.1);
+        }
+        .exam-verify-row {
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .lab-pane-topo .exam-verify-row {
+            margin: 0 0 8px;
+        }
+        .exam-verify-meta {
+            font-size: 0.78rem;
+            color: hsl(var(--white) / 0.6);
+        }
+        .question-nav-item.is-verified {
+            position: relative;
+        }
+        .question-nav-item.is-verified::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: hsl(142 70% 55%);
+        }
+        .legend-dot.verified {
+            background: hsl(142 70% 55%);
+            margin-left: 8px;
         }
         .lab-split-grid {
             display: grid;
@@ -631,6 +736,8 @@
             const labs = @json($labsPayload);
             const initialLabIndex = Math.max(0, Math.min(labs.length - 1, Number(@json($initialLabIndex ?? 0)) || 0));
             const labSessionUrl = '{{ route('user.exam.lab-session.save', $attendExam->id, false) }}';
+            const labVerifyUrl = '{{ route('user.exam.lab.verify', $attendExam->id, false) }}';
+            const canVerifyLabs = @json($canViewOriginalSource);
             let labSaveInFlight = false, labSaveQueued = null;
             function saveLabPosition(index) {
                 if (labSaveInFlight) { labSaveQueued = index; return; }
@@ -681,6 +788,8 @@
             const rootEl = document.getElementById('labSimulatorRoot');
             const currentNumEl = document.getElementById('labCurrentNum');
             const topoNumEl = document.getElementById('labTopoNumber');
+            const verifyBadgeEl = document.getElementById('labVerifyBadge');
+            const verifyRowEl = document.getElementById('labVerifyRow');
             const taskListEl = document.getElementById('labTaskList');
             const taskZoomLabel = document.getElementById('taskZoomLabel');
             const taskZoomControls = document.getElementById('taskZoomControls');
@@ -851,9 +960,11 @@
                 if (sourceModalTitle) sourceModalTitle.textContent = title || '@lang("Original Source")';
                 if (sourceModalBox) {
                     sourceModalBox.classList.remove('is-dragged');
+                    sourceModalBox.classList.remove('is-resized');
                     sourceModalBox.style.left = '';
                     sourceModalBox.style.top = '';
                     sourceModalBox.style.width = '';
+                    sourceModalBox.style.height = '';
                 }
                 if (sourceModalFrame) {
                     sourceModalFrame.dataset.imageState = 'loading';
@@ -1006,12 +1117,97 @@
                     dragHead.addEventListener('pointerup', endDrag);
                     dragHead.addEventListener('pointercancel', endDrag);
                 }
+                const resizeGrip = sourceModal.querySelector('[data-source-modal-resize]');
+                if (resizeGrip) {
+                    let resizeState = null;
+                    resizeGrip.addEventListener('pointerdown', e => {
+                        if (e.button !== 0) return;
+                        const rect = sourceModalBox.getBoundingClientRect();
+                        sourceModalBox.classList.add('is-dragged');
+                        sourceModalBox.style.left = rect.left + 'px';
+                        sourceModalBox.style.top = rect.top + 'px';
+                        sourceModalBox.style.width = rect.width + 'px';
+                        sourceModalBox.style.height = rect.height + 'px';
+                        sourceModalBox.classList.add('is-resized');
+                        resizeState = { x: e.clientX, y: e.clientY, w: rect.width, h: rect.height, left: rect.left, top: rect.top };
+                        resizeGrip.setPointerCapture(e.pointerId);
+                        e.preventDefault();
+                    });
+                    resizeGrip.addEventListener('pointermove', e => {
+                        if (!resizeState) return;
+                        const maxW = Math.max(320, Math.min(Math.floor(window.innerWidth * 0.96), window.innerWidth - resizeState.left));
+                        const maxH = Math.max(240, Math.min(Math.floor(window.innerHeight * 0.92), window.innerHeight - resizeState.top));
+                        sourceModalBox.style.width = Math.round(Math.min(Math.max(320, resizeState.w + e.clientX - resizeState.x), maxW)) + 'px';
+                        sourceModalBox.style.height = Math.round(Math.min(Math.max(240, resizeState.h + e.clientY - resizeState.y), maxH)) + 'px';
+                    });
+                    const endResize = () => { resizeState = null; };
+                    resizeGrip.addEventListener('pointerup', endResize);
+                    resizeGrip.addEventListener('pointercancel', endResize);
+                }
             }
 
             document.addEventListener('click', e => {
                 const btn = e.target.closest('[data-source-open]');
                 if (!btn) return;
                 openLabSourceModal(btn.dataset.sourceUrl || '', btn.dataset.sourceTitle || '@lang("Original Source")');
+            });
+
+            function renderLabVerify(lab) {
+                if (verifyBadgeEl) {
+                    verifyBadgeEl.classList.toggle('is-verified', !!lab.verified);
+                    verifyBadgeEl.classList.toggle('is-unverified', !lab.verified);
+                    verifyBadgeEl.innerHTML = lab.verified
+                        ? '<i class="las la-check-circle" aria-hidden="true"></i> @lang("Verified")'
+                        : '<i class="las la-exclamation-circle" aria-hidden="true"></i> @lang("Unverified")';
+                }
+                if (verifyRowEl) {
+                    if (!canVerifyLabs) {
+                        verifyRowEl.classList.add('d-none');
+                        verifyRowEl.innerHTML = '';
+                    } else if (lab.verified) {
+                        verifyRowEl.classList.remove('d-none');
+                        verifyRowEl.innerHTML = `<span class="exam-verify-meta">@lang("Verified by") ${escapeHtml(lab.verified_by_name || '@lang("Unknown")')}${lab.verified_at_label ? ' &middot; ' + escapeHtml(lab.verified_at_label) : ''}</span>`;
+                    } else {
+                        verifyRowEl.classList.remove('d-none');
+                        verifyRowEl.innerHTML = `<button type="button" class="btn btn--sm btn-outline--success" data-lab-verify><i class="las la-check-circle" aria-hidden="true"></i> @lang("Mark as Verified")</button>`;
+                    }
+                }
+                navGrid.querySelectorAll('[data-lab-go]').forEach(btn => {
+                    const idx = parseInt(btn.getAttribute('data-lab-go'), 10);
+                    btn.classList.toggle('is-verified', !!labs[idx]?.verified);
+                });
+            }
+
+            verifyRowEl?.addEventListener('click', async e => {
+                const btn = e.target.closest('[data-lab-verify]');
+                if (!btn) return;
+                const lab = labs[currentIndex];
+                if (!lab || lab.verified) return;
+                btn.disabled = true;
+                try {
+                    const response = await fetch(labVerifyUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-Exam-Access': examAccessToken,
+                            'X-Exam-Access-Expires': String(examAccessExpires)
+                        },
+                        body: JSON.stringify({ lab_id: lab.id })
+                    });
+                    const payload = await response.json().catch(() => ({}));
+                    if (!response.ok || !payload.success) throw new Error('Verify failed');
+                    lab.verified = true;
+                    lab.verified_by_name = payload.verified_by_name || '';
+                    lab.verified_at_label = payload.verified_at_label || '';
+                    renderLabVerify(lab);
+                    if (typeof notify === 'function') notify('success', '@lang("Lab marked as verified.")');
+                } catch (error) {
+                    btn.disabled = false;
+                    if (typeof notify === 'function') notify('error', '@lang("Unable to verify this lab. Please try again.")');
+                }
             });
 
             function renderLab(index) {
@@ -1071,6 +1267,7 @@
                     btn.classList.toggle('is-review', reviewSet.has(idx));
                 });
 
+                renderLabVerify(lab);
                 renderSolutions();
                 if (topoOrigBtn) {
                     topoOrigBtn.classList.toggle('d-none', !lab.topology_original);
