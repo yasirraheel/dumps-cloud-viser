@@ -164,10 +164,12 @@
 
                             <div class="col-md-6 col-12">
                                 <div class="form-group">
-                                    <label>@lang('Original Source Access')</label>
-                                    <input type="checkbox" data-width="100%" data-onstyle="-success" data-offstyle="-danger"
-                                           data-bs-toggle="toggle" data-on="@lang('Allowed')" data-off="@lang('Restricted')" name="can_view_original_source"
-                                           @if ($user->can_view_original_source) checked @endif>
+                                    <label>@lang('Role')</label>
+                                    <select class="form-control" name="can_view_original_source">
+                                        <option value="0" @if (!$user->can_view_original_source) selected @endif>@lang('User')</option>
+                                        <option value="1" @if ($user->can_view_original_source) selected @endif>@lang('Moderator')</option>
+                                    </select>
+                                    <small class="form-text text-muted">@lang('Moderators can view original sources and verify or unverify questions and labs.')</small>
                                 </div>
                             </div>
                             <div class="col-md-12">
