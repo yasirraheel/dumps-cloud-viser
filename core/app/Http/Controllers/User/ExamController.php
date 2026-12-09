@@ -791,6 +791,37 @@ class ExamController extends Controller {
         ]);
     }
 
+    public function saveLabSession(Request $request, $id)
+    {
+        $attendExam = $this->activeAttempt($id);
+        $this->validateExamAccess($request, $attendExam);
+        $exam = Exam::active()->running()->whereKey($attendExam->exam_id)->firstOrFail();
+        abort_unless($exam->isLabs(), 422, 'This attempt is not a labs exam.');
+
+        $labs = Lab::query()->orderBy('lab_number')->orderBy('id')->get();
+        abort_if($labs->isEmpty(), 404, 'No labs are currently available.');
+
+        $totalLabs = $labs->count();
+        $allowedLabCount = auth()->user()?->plan?->questionLimitForExam($exam) ?? $totalLabs;
+        $allowedLabCount = max(1, min($totalLabs, (int) $allowedLabCount));
+        $lastLabIndex = $allowedLabCount - 1;
+
+        $attendExam->current_question = max(0, min($lastLabIndex, (int) $request->input('current_question', 0)));
+        $attendExam->updated_at = now();
+        $attendExam->save();
+
+        [$freshAccessToken, $freshAccessExpires] = $this->examAccessCredentials($attendExam);
+
+        return response()->json([
+            'success' => true,
+            'current_question' => (int) $attendExam->current_question,
+            'saved_at' => $attendExam->updated_at?->toIso8601String(),
+            'exam_access_token' => $freshAccessToken,
+            'exam_access_expires' => $freshAccessExpires,
+            'csrf_token' => csrf_token(),
+        ]);
+    }
+
     public function securityEvent(Request $request, $id)
     {
         $attempt = $this->activeAttempt($id);
@@ -2047,6 +2078,12 @@ class ExamController extends Controller {
         $securityWatermarkSettings = \App\Support\ExamWatermarkSettings::current();
         $showAnswers = (bool) ($exam->show_answers ?? true);
 
+        // Labs resume where the user left off, like every other exam: the saved
+        // position lives on the attempt (current_question) and is restored on
+        // every load, including a page refresh. Clamped to the unlocked labs.
+        $initialLabIndex = max(0, min($allowedLabCount - 1, (int) ($attendExam->current_question ?? 0)));
+        $canViewOriginalSource = (bool) ($user?->can_view_original_source ?? false);
+
         return view('Template::user.exams.labs', compact(
             'pageTitle',
             'exam',
@@ -2058,7 +2095,9 @@ class ExamController extends Controller {
             'allowedLabCount',
             'examSecurityEnabled',
             'securityWatermarkSettings',
-            'showAnswers'
+            'showAnswers',
+            'initialLabIndex',
+            'canViewOriginalSource'
         ));
     }
 

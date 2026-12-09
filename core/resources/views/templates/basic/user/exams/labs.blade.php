@@ -3,7 +3,6 @@
 @section('content')
     @php
         $securityUser = auth()->user();
-        $canViewOriginalSource = (bool) ($securityUser?->can_view_original_source ?? false);
         $securityUserName = trim(collect([$securityUser?->firstname, $securityUser?->lastname])->filter()->implode(' '));
         $securityIdentity = $securityUserName ?: ($securityUser?->username ?: ($securityUser?->email ?: 'Exam user'));
         $securityWatermarkValues = [
@@ -27,38 +26,50 @@
         $securityWatermarkDensity = (int) ($securityWatermarkSettings['density'] ?? 4);
         $securityWatermarkOpacity = ((int) ($securityWatermarkSettings['opacity'] ?? 20)) / 100;
 
-        $labsPayload = $labs->values()->map(function ($lab, $idx) use ($allowedLabCount, $canViewOriginalSource) {
-            $originalSources = [];
-            if ($canViewOriginalSource) {
-                $addOrig = static function (string $label, ?string $path) use (&$originalSources): void {
-                    if (!$path) return;
-                    $base = basename(parse_url($path, PHP_URL_PATH) ?: $path);
-                    if ($base && file_exists(public_path('original_sources/labs/' . $base))) {
-                        $originalSources[] = [
-                            'label' => $label,
-                            'url' => asset('original_sources/labs/' . $base),
-                        ];
-                    }
-                };
-                $addOrig('Topology (Original)', $lab->topology_image ?? null);
-                foreach ((array) ($lab->tasks ?? []) as $t) {
-                    foreach ((array) ($t['taskImages'] ?? (isset($t['taskImage']) ? [$t['taskImage']] : [])) as $u) {
-                        $addOrig('Task (Original)', $u);
-                    }
-                    foreach ((array) ($t['solutionImages'] ?? (isset($t['solutionImage']) ? [$t['solutionImage']] : [])) as $u) {
-                        $addOrig('Answer / Solution (Original)', $u);
-                    }
-                }
+        // Original source for a lab image, same system as the question banks:
+        // only users with can_view_original_source see it. The recovered
+        // originals live in original_sources/labs/ under the same file name
+        // as the cleaned lab_assets image, as .webp. Returns null when the
+        // user may not view it or no original file exists.
+        $canViewOriginalSource = (bool) ($canViewOriginalSource ?? false);
+        $labOriginalUrl = function ($path) use ($canViewOriginalSource) {
+            if (!$canViewOriginalSource || !is_string($path) || $path === '') return null;
+            $base = pathinfo($path, PATHINFO_FILENAME);
+            if ($base === '') return null;
+            $file = "original_sources/labs/{$base}.webp";
+            return file_exists(base_path('../' . $file)) ? asset($file) : null;
+        };
+
+        $labsPayload = $labs->values()->map(function ($lab, $idx) use ($allowedLabCount, $labOriginalUrl) {
+            $tasks = is_array($lab->tasks) ? $lab->tasks : [];
+            $pickImages = function ($task, $pluralKey, $singleKey) {
+                $arr = is_array($task[$pluralKey] ?? null) ? array_values(array_filter($task[$pluralKey])) : [];
+                if ($arr) return $arr;
+                return !empty($task[$singleKey]) ? [$task[$singleKey]] : [];
+            };
+            $taskOriginals = [];
+            $solutionOriginals = [];
+            foreach ($tasks as $task) {
+                $taskOriginals[] = array_values(array_filter(array_map(
+                    fn ($img) => $labOriginalUrl($img),
+                    $pickImages($task, 'taskImages', 'taskImage')
+                )));
+                $solutionOriginals[] = array_values(array_filter(array_map(
+                    fn ($img) => $labOriginalUrl($img),
+                    $pickImages($task, 'solutionImages', 'solutionImage')
+                )));
             }
             return [
                 'index' => $idx,
                 'id' => $lab->id,
-                'original_sources' => $originalSources,
                 'lab_number' => (int) $lab->lab_number,
                 'title' => (string) $lab->title,
                 'item_label' => (string) ($lab->item_label ?: 'Complete the tasks below'),
-                'topology_image' => ($lab->topology_image ?? '') !== '' ? $lab->topology_image . '?v=' . (@filemtime(public_path(ltrim((string) $lab->topology_image, '/'))) ?: time()) : '',
-                'tasks' => is_array($lab->tasks) ? $lab->tasks : [],
+                'topology_image' => (string) ($lab->topology_image ?? ''),
+                'topology_original' => $labOriginalUrl($lab->topology_image ?? ''),
+                'tasks' => $tasks,
+                'task_originals' => $taskOriginals,
+                'solution_originals' => $solutionOriginals,
                 'locked' => ($idx + 1) > $allowedLabCount,
             ];
         })->all();
@@ -145,20 +156,6 @@
                                         <div class="lab-topo-stage" id="labTopoStage">
                                             <img id="labTopoImg" src="" alt="Lab topology" loading="lazy">
                                         </div>
-                                        @if ($canViewOriginalSource)
-                                            <div class="exam-source-toggle-row mt-2">
-                                                <button type="button" class="btn btn--sm exam-source-toggle" id="labSourceToggle" aria-expanded="false" aria-controls="labSourceViewer">
-                                                    <i class="las la-file-image" aria-hidden="true"></i>
-                                                    <span id="labSourceToggleLabel">@lang('Original Source')</span>
-                                                </button>
-                                            </div>
-                                            <section class="exam-image-viewer exam-source-viewer mt-2" id="labSourceViewer" aria-label="@lang('Original source image')" hidden>
-                                                <div class="exam-image-toolbar">
-                                                    <strong class="exam-image-title">@lang('Original Source')</strong>
-                                                </div>
-                                                <div class="exam-image-stage" id="labSourceImagesContainer" style="display:grid;gap:12px;"></div>
-                                            </section>
-                                        @endif
                                     </div>
                                 </div>
 
@@ -175,6 +172,17 @@
                                     </div>
                                 </div>
                             </div>
+
+                            {{-- Original sources for this lab, same system as the question banks --}}
+                            <section class="lab-original-section mt-3" id="labOriginalSection" aria-label="@lang('Original source')" hidden>
+                                <div class="lab-pane-box">
+                                    <div class="lab-pane-head">
+                                        <span>@lang('Original Source')</span>
+                                        <small class="opacity-75">@lang('Unedited exhibit, as supplied with the bank')</small>
+                                    </div>
+                                    <div id="labOriginalBody" class="d-flex flex-column gap-3"></div>
+                                </div>
+                            </section>
                         </div>
                     </div>
 
@@ -184,6 +192,12 @@
                             <span>@lang('Previous')</span>
                         </button>
                         <div class="exam-flow-center-actions">
+                            <button type="button" class="btn btn--sm btn-outline--info d-none" id="labOriginalToggle"
+                                data-open-label="@lang('Hide Original Source')" data-closed-label="@lang('Original Source')"
+                                aria-expanded="false" aria-controls="labOriginalSection">
+                                <i class="las la-file-image" aria-hidden="true"></i>
+                                <span id="labOriginalToggleLabel">@lang('Original Source')</span>
+                            </button>
                             @if ($showAnswers)
                                 <button type="button" class="btn btn--sm btn-outline--info" id="labToggleAllSolutions">
                                     <i class="las la-lightbulb" aria-hidden="true"></i>
@@ -215,7 +229,7 @@
                                         <span>{{ $lab->lab_number ?: ($idx + 1) }}</span>
                                     </button>
                                 @else
-                                    <button type="button" class="question-nav-item {{ $idx === 0 ? 'is-current' : '' }}"
+                                    <button type="button" class="question-nav-item {{ $idx === ($initialLabIndex ?? 0) ? 'is-current' : '' }}"
                                         data-lab-go="{{ $idx }}">
                                         {{ $lab->lab_number ?: ($idx + 1) }}
                                     </button>
@@ -240,9 +254,9 @@
         </div>
 
         {{-- CLI & Notes Modal (Dark Theme) --}}
-        <div class="lab-modal-backdrop d-none" id="labScratchBackdrop" style="pointer-events:none;background:transparent;">
-            <div class="lab-modal-dialog" id="labScratchDialog" role="dialog" aria-modal="false" aria-label="@lang('CLI and Notes Workspace')" style="pointer-events:auto;position:fixed;right:24px;bottom:84px;margin:0;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
-                <div class="lab-modal-header" id="labScratchHeader" style="cursor:move;user-select:none;" title="@lang('Drag to move')">
+        <div class="lab-modal-backdrop d-none" id="labScratchBackdrop">
+            <div class="lab-modal-dialog" role="dialog" aria-modal="true" aria-label="@lang('CLI and Notes Workspace')">
+                <div class="lab-modal-header">
                     <div>
                         <span class="exam-kicker">@lang('Workspace')</span>
                         <h5 class="mb-0">@lang('Cisco IOS CLI & Lab Notes')</h5>
@@ -536,6 +550,29 @@
     <script>
         (function () {
             const labs = @json($labsPayload);
+            const initialLabIndex = Math.max(0, Math.min(labs.length - 1, Number(@json($initialLabIndex ?? 0)) || 0));
+            const labSessionUrl = '{{ route('user.exam.lab-session.save', $attendExam->id, false) }}';
+            let labSaveInFlight = false, labSaveQueued = null;
+            function saveLabPosition(index) {
+                if (labSaveInFlight) { labSaveQueued = index; return; }
+                labSaveInFlight = true;
+                fetch(labSessionUrl, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-Exam-Access': examAccessToken,
+                        'X-Exam-Access-Expires': String(examAccessExpires)
+                    },
+                    body: JSON.stringify({ current_question: index })
+                }).catch(() => null).finally(() => {
+                    labSaveInFlight = false;
+                    if (labSaveQueued !== null) { const next = labSaveQueued; labSaveQueued = null; saveLabPosition(next); }
+                });
+            }
             const showAnswersAllowed = @json($showAnswers);
             const examSecurityEnabled = Boolean(@json($examSecurityEnabled));
             const securityEventUrl = '{{ route('user.exam.security.event', $attendExam->id, false) }}';
@@ -586,41 +623,10 @@
             const securityOverlayText = document.getElementById('examSecurityText');
             const resumeFromSecurityOverlay = document.getElementById('resumeFromSecurityOverlay');
 
-            const labPosKey = 'dumps_lab_current_{{ $attendExam->id }}';
-            const labViewedKey = 'dumps_lab_viewed_{{ $attendExam->id }}';
-            const labReviewKey = 'dumps_lab_review_{{ $attendExam->id }}';
-            const labRevealedKey = 'dumps_lab_revealed_{{ $attendExam->id }}';
-            const savedPos = Number(localStorage.getItem(labPosKey));
-            let currentIndex = (Number.isInteger(savedPos) && savedPos >= 0 && savedPos < labs.length && !labs[savedPos]?.locked) ? savedPos : 0;
-            const loadSavedSet = (key, fallback = []) => {
-                try {
-                    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
-                    return Array.isArray(parsed) ? parsed.map(Number).filter(Number.isInteger) : fallback;
-                } catch (e) { return fallback; }
-            };
-            const viewedSet = new Set([...loadSavedSet(labViewedKey, [currentIndex]), currentIndex]);
-            const reviewSet = new Set(loadSavedSet(labReviewKey, []));
-            const revealedByLab = (() => {
-                const map = {};
-                try {
-                    const parsed = JSON.parse(localStorage.getItem(labRevealedKey) || '{}');
-                    if (parsed && typeof parsed === 'object') {
-                        Object.entries(parsed).forEach(([k, v]) => {
-                            if (Array.isArray(v)) map[Number(k)] = new Set(v.map(Number));
-                        });
-                    }
-                } catch (e) {}
-                return map;
-            })();
-            const saveLabState = () => {
-                try {
-                    localStorage.setItem(labViewedKey, JSON.stringify([...viewedSet]));
-                    localStorage.setItem(labReviewKey, JSON.stringify([...reviewSet]));
-                    const revObj = {};
-                    Object.entries(revealedByLab).forEach(([k, s]) => { revObj[k] = [...s]; });
-                    localStorage.setItem(labRevealedKey, JSON.stringify(revObj));
-                } catch (e) {}
-            };
+            let currentIndex = initialLabIndex;
+            const viewedSet = new Set([initialLabIndex]);
+            const reviewSet = new Set();
+            const revealedByLab = {};
             let topoZoom = 1, topoPanX = 0, topoPanY = 0, topoDragging = false, topoStartX = 0, topoStartY = 0;
             let taskZoom = 1, taskPanX = 0, taskPanY = 0, taskDragging = false, taskStartX = 0, taskStartY = 0, taskBlurred = false;
             let solutionsBlurred = false;
@@ -710,6 +716,157 @@
                 solScrollEl.innerHTML = html;
             }
 
+            const origToggleBtn = document.getElementById('labOriginalToggle');
+            const origToggleLabel = document.getElementById('labOriginalToggleLabel');
+            const origSection = document.getElementById('labOriginalSection');
+            const origBodyEl = document.getElementById('labOriginalBody');
+            let originalsOpen = false;
+
+            function updateOrigToggleLabel() {
+                if (!origToggleBtn) return;
+                origToggleBtn.setAttribute('aria-expanded', String(originalsOpen));
+                if (origToggleLabel) origToggleLabel.textContent = originalsOpen ? origToggleBtn.dataset.openLabel : origToggleBtn.dataset.closedLabel;
+            }
+
+            function labOriginalsFor(index) {
+                const lab = labs[index];
+                if (!lab) return [];
+                const out = [];
+                if (lab.topology_original) out.push({ label: '@lang("Topology")', url: lab.topology_original });
+                (Array.isArray(lab.tasks) ? lab.tasks : []).forEach((task, tIdx) => {
+                    const tLabel = task?.label || `Task ${tIdx + 1}`;
+                    (lab.task_originals?.[tIdx] || []).forEach((url, i) => out.push({ label: `${tLabel} - @lang("Task exhibit")${(lab.task_originals[tIdx] || []).length > 1 ? ' ' + (i + 1) : ''}`, url }));
+                    (lab.solution_originals?.[tIdx] || []).forEach((url, i) => out.push({ label: `${tLabel} - @lang("Solution")${(lab.solution_originals[tIdx] || []).length > 1 ? ' ' + (i + 1) : ''}`, url }));
+                });
+                return out;
+            }
+
+            function bindOriginalViewers(root) {
+                root.querySelectorAll('[data-exam-image-viewer]').forEach(viewer => {
+                    if (viewer.dataset.zoomBound) return;
+                    viewer.dataset.zoomBound = 'true';
+                    let zoom = 1;
+                    const output = viewer.querySelector('[data-zoom-level]');
+                    const frame = viewer.querySelector('.exam-image-frame');
+                    const image = viewer.querySelector('[data-zoom-image]');
+                    const loader = frame?.querySelector('[data-image-loader]');
+                    const setState = (state, label) => {
+                        if (!frame) return;
+                        frame.dataset.imageState = state;
+                        frame.setAttribute('aria-busy', state === 'loading' ? 'true' : 'false');
+                        if (loader) {
+                            loader.classList.toggle('is-error', state === 'error');
+                            loader.hidden = state === 'ready';
+                            const labelNode = loader.querySelector('[data-image-loader-label]');
+                            if (labelNode && label) labelNode.textContent = label;
+                        }
+                    };
+                    if (image) {
+                        if (image.complete) {
+                            image.naturalWidth > 0 ? setState('ready') : setState('error', '@lang("Original source could not be loaded")');
+                        } else {
+                            setState('loading');
+                            image.addEventListener('load', () => setState('ready'), { once: true });
+                            image.addEventListener('error', () => setState('error', '@lang("Original source could not be loaded")'), { once: true });
+                        }
+                    }
+                    const update = (prevZoom = zoom) => {
+                        let cx = 0.5, cy = 0.5;
+                        if (frame && prevZoom > 1 && frame.scrollWidth > 0 && frame.scrollHeight > 0) {
+                            cx = (frame.scrollLeft + frame.clientWidth / 2) / frame.scrollWidth;
+                            cy = (frame.scrollTop + frame.clientHeight / 2) / frame.scrollHeight;
+                        }
+                        zoom = Number(zoom.toFixed(2));
+                        if (zoom > 1) {
+                            if (frame && !frame.dataset.lockedHeight && frame.clientHeight > 0) frame.dataset.lockedHeight = String(frame.clientHeight);
+                            if (image && !image.dataset.baseWidth && image.clientWidth > 0) image.dataset.baseWidth = String(image.clientWidth);
+                        }
+                        viewer.dataset.zoom = String(zoom);
+                        viewer.classList.toggle('is-zoomed', zoom > 1);
+                        if (output) output.textContent = Math.round(zoom * 100) + '%';
+                        if (frame) {
+                            if (zoom <= 1) {
+                                frame.style.height = ''; frame.style.maxHeight = '';
+                                delete frame.dataset.lockedHeight;
+                            } else if (frame.dataset.lockedHeight) {
+                                frame.style.height = frame.dataset.lockedHeight + 'px';
+                                frame.style.maxHeight = frame.dataset.lockedHeight + 'px';
+                            }
+                        }
+                        if (image) {
+                            if (zoom <= 1) {
+                                image.style.width = ''; image.style.height = ''; image.style.maxWidth = ''; image.style.maxHeight = ''; image.style.margin = ''; image.style.transform = '';
+                                delete image.dataset.baseWidth;
+                            } else {
+                                const baseW = Number(image.dataset.baseWidth) || image.clientWidth;
+                                image.style.maxWidth = 'none'; image.style.maxHeight = 'none';
+                                image.style.width = Math.round(baseW * zoom) + 'px'; image.style.height = 'auto';
+                                image.style.margin = '0 auto'; image.style.transform = 'none';
+                            }
+                        }
+                        if (frame) {
+                            if (zoom <= 1) { frame.scrollLeft = 0; frame.scrollTop = 0; }
+                            else {
+                                requestAnimationFrame(() => {
+                                    frame.scrollLeft = Math.max(0, cx * frame.scrollWidth - frame.clientWidth / 2);
+                                    frame.scrollTop = Math.max(0, cy * frame.scrollHeight - frame.clientHeight / 2);
+                                });
+                            }
+                        }
+                    };
+                    viewer.querySelectorAll('[data-zoom-action]').forEach(button => button.addEventListener('click', () => {
+                        const prevZoom = zoom;
+                        if (button.dataset.zoomAction === 'in') zoom = Math.min(3.5, zoom + 0.1);
+                        else if (button.dataset.zoomAction === 'out') zoom = Math.max(1, zoom - 0.1);
+                        else zoom = 1;
+                        update(prevZoom);
+                    }));
+                    update();
+                });
+            }
+
+            function renderOriginals() {
+                if (!origSection || !origBodyEl) return;
+                const items = labOriginalsFor(currentIndex);
+                if (origToggleBtn) origToggleBtn.classList.toggle('d-none', items.length === 0);
+                if (items.length === 0) {
+                    originalsOpen = false;
+                    origSection.hidden = true;
+                    origBodyEl.innerHTML = '';
+                    updateOrigToggleLabel();
+                    return;
+                }
+                origBodyEl.innerHTML = items.map(item => `
+                    <section class="exam-image-viewer exam-source-viewer" data-exam-image-viewer data-zoom="1" aria-label="@lang('Original source image')">
+                        <div class="exam-image-toolbar">
+                            <strong class="exam-image-title">@lang('Original Source') - ${escapeHtml(item.label)}</strong>
+                            <div class="exam-image-controls">
+                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="out" aria-label="@lang('Zoom out')" title="@lang('Zoom out')">&minus;</button>
+                                <span class="exam-image-zoom-level" data-zoom-level aria-live="polite">100%</span>
+                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="in" aria-label="@lang('Zoom in')" title="@lang('Zoom in')">+</button>
+                                <button type="button" class="btn btn--dark btn--sm" data-zoom-action="reset">@lang('Reset')</button>
+                            </div>
+                        </div>
+                        <div class="exam-exhibit exam-image-frame" data-image-state="loading" aria-busy="true">
+                            <div class="exam-image-loader" data-image-loader role="status" aria-live="polite">
+                                <span class="exam-image-loader__spinner" aria-hidden="true"></span>
+                                <span data-image-loader-label>@lang('Loading original source')</span>
+                            </div>
+                            <img src="${escapeHtml(item.url)}" alt="@lang('Original source')" data-zoom-image loading="lazy">
+                        </div>
+                    </section>`).join('');
+                bindOriginalViewers(origBodyEl);
+                origSection.hidden = !originalsOpen;
+                updateOrigToggleLabel();
+            }
+
+            origToggleBtn?.addEventListener('click', () => {
+                originalsOpen = !originalsOpen;
+                if (origSection) origSection.hidden = !originalsOpen;
+                updateOrigToggleLabel();
+                if (originalsOpen) origSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+
             function renderLab(index) {
                 const lab = labs[index];
                 if (!lab) return;
@@ -717,11 +874,11 @@
                     if (typeof notify === 'function') notify('warning', '@lang("Upgrade your subscription plan to unlock this lab.")');
                     return;
                 }
+                const previousIndex = currentIndex;
                 currentIndex = index;
-                try { localStorage.setItem(labPosKey, String(currentIndex)); } catch (e) {}
+                if (previousIndex !== index) saveLabPosition(index);
                 viewedSet.add(index);
                 if (!revealedByLab[index]) revealedByLab[index] = new Set();
-                saveLabState();
 
                 const labNo = lab.lab_number || (index + 1);
                 currentNumEl.textContent = labNo;
@@ -732,22 +889,6 @@
                 topoImg.classList.remove('is-blurred');
                 topoImg.src = lab.topology_image || '';
                 topoImg.style.display = lab.topology_image ? 'block' : 'none';
-                const labSourceToggle = document.getElementById('labSourceToggle');
-                const labSourceViewer = document.getElementById('labSourceViewer');
-                const labSourceContainer = document.getElementById('labSourceImagesContainer');
-                const labSourceToggleLabel = document.getElementById('labSourceToggleLabel');
-                if (labSourceToggle && labSourceViewer && labSourceContainer) {
-                    const sources = Array.isArray(lab.original_sources) ? lab.original_sources : [];
-                    labSourceToggle.hidden = sources.length === 0;
-                    labSourceContainer.innerHTML = sources.map(s =>
-                        '<div><div class="small fw-semibold text--base mb-1">' + escapeHtml(s.label) + '</div>' +
-                        '<img src="' + escapeHtml(s.url) + '" alt="' + escapeHtml(s.label) + '" style="max-width:100%;height:auto;display:block;margin-bottom:8px;border-radius:6px;">' +
-                        '</div>'
-                    ).join('');
-                    labSourceViewer.hidden = true;
-                    labSourceToggle.setAttribute('aria-expanded', 'false');
-                    if (labSourceToggleLabel) labSourceToggleLabel.textContent = '@lang("Original Source")';
-                }
                 applyTopoTransform();
 
                 const tasks = Array.isArray(lab.tasks) ? lab.tasks : [];
@@ -768,11 +909,7 @@
                 for (let i = index + 1; i < labs.length; i++) { if (!labs[i].locked) { hasNext = true; break; } }
                 nextBtn.classList.toggle('d-none', !hasNext);
                 exitBtn.classList.toggle('d-none', hasNext);
-                const isMarked = reviewSet.has(index);
-                markReviewBtn.classList.toggle('active', isMarked);
-                markReviewBtn.innerHTML = isMarked
-                    ? '<i class="las la-flag" aria-hidden="true"></i> @lang("Remove Review Mark")'
-                    : '<i class="las la-flag" aria-hidden="true"></i> @lang("Mark for Review")';
+                markReviewBtn.classList.toggle('active', reviewSet.has(index));
 
                 navGrid.querySelectorAll('[data-lab-go]').forEach(btn => {
                     const idx = parseInt(btn.getAttribute('data-lab-go'), 10);
@@ -782,6 +919,7 @@
                 });
 
                 renderSolutions();
+                renderOriginals();
                 if (document.fullscreenElement === rootEl) {
                     rootEl.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {
@@ -826,58 +964,6 @@
                 solutionsBlurred = !solutionsBlurred;
                 solScrollEl.classList.toggle('solutions-are-blurred', solutionsBlurred);
             });
-
-            document.getElementById('labSourceToggle')?.addEventListener('click', function () {
-                const viewer = document.getElementById('labSourceViewer');
-                const label = document.getElementById('labSourceToggleLabel');
-                if (!viewer) return;
-                const open = viewer.hidden;
-                viewer.hidden = !open;
-                this.setAttribute('aria-expanded', open ? 'true' : 'false');
-                if (label) label.textContent = open ? '@lang("Hide Original Source")' : '@lang("Original Source")';
-            });
-
-            (() => {
-                const dialog = document.getElementById('labScratchDialog');
-                const header = document.getElementById('labScratchHeader');
-                if (!dialog || !header) return;
-                let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-                const onStart = (cx, cy) => {
-                    const rect = dialog.getBoundingClientRect();
-                    dragging = true;
-                    startX = cx;
-                    startY = cy;
-                    origLeft = rect.left;
-                    origTop = rect.top;
-                    dialog.style.right = 'auto';
-                    dialog.style.bottom = 'auto';
-                    dialog.style.left = origLeft + 'px';
-                    dialog.style.top = origTop + 'px';
-                };
-                const onMove = (cx, cy) => {
-                    if (!dragging) return;
-                    const maxLeft = Math.max(8, window.innerWidth - dialog.offsetWidth - 8);
-                    const maxTop = Math.max(8, window.innerHeight - dialog.offsetHeight - 8);
-                    dialog.style.left = Math.max(8, Math.min(maxLeft, origLeft + (cx - startX))) + 'px';
-                    dialog.style.top = Math.max(8, Math.min(maxTop, origTop + (cy - startY))) + 'px';
-                };
-                const onEnd = () => { dragging = false; };
-                header.addEventListener('mousedown', e => {
-                    if (e.target.closest('button')) return;
-                    e.preventDefault();
-                    onStart(e.clientX, e.clientY);
-                });
-                window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
-                window.addEventListener('mouseup', onEnd);
-                header.addEventListener('touchstart', e => {
-                    if (e.target.closest('button') || !e.touches[0]) return;
-                    onStart(e.touches[0].clientX, e.touches[0].clientY);
-                }, { passive: true });
-                window.addEventListener('touchmove', e => {
-                    if (dragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
-                }, { passive: true });
-                window.addEventListener('touchend', onEnd);
-            })();
 
             prevBtn.addEventListener('click', () => { if (currentIndex > 0) renderLab(currentIndex - 1); });
             nextBtn.addEventListener('click', () => {
@@ -1072,7 +1158,7 @@
                 });
             });
 
-            renderLab(0);
+            renderLab(initialLabIndex);
         })();
     </script>
 @endpush
