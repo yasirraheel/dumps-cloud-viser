@@ -86,6 +86,7 @@ Route::middleware('auth')->name('user.')->group(function () {
                 Route::post('attempt/{id}/question/verify', 'verifyQuestion')->name('question.verify')->middleware('throttle:60,1');
                 Route::post('attempt/{id}/question/unverify', 'unverifyQuestion')->name('question.unverify')->middleware('throttle:60,1');
                 Route::post('attempt/{id}/answer/{index}', 'revealAnswer')->name('answer.reveal')->middleware('throttle:60,1');
+                Route::post('attempt/{id}/answer/{index}/check', 'checkAnswer')->name('answer.check')->middleware('throttle:60,1');
                 Route::post('attempt/{id}/confirm-drag-drop/{index}', 'confirmDragDrop')->name('drag-drop.confirm')->middleware('throttle:60,1');
                 Route::post('attempt/{id}/session', 'saveSession')->name('session.save')->middleware('throttle:120,1');
                 Route::post('attempt/{id}/lab-session', 'saveLabSession')->name('lab-session.save')->middleware('throttle:120,1');

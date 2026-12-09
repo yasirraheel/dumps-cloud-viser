@@ -1,3 +1,29 @@
+@php
+    // Verification progress is shown only to users who may view
+    // original sources (the moderators verifying questions by hand),
+    // so they can see per exam how many questions are verified and
+    // how many are still unverified. Nobody else sees these counts.
+    $showVerificationCounts = (bool) (auth()->user()?->can_view_original_source ?? false);
+    $verificationByExam = [];
+    $labsVerification = null;
+    if ($showVerificationCounts) {
+        $verificationRows = \App\Models\Question::query()
+            ->active()
+            ->selectRaw('exam_id, COUNT(*) as total_count, SUM(CASE WHEN verified_at IS NOT NULL THEN 1 ELSE 0 END) as verified_count')
+            ->groupBy('exam_id')
+            ->get();
+        foreach ($verificationRows as $verificationRow) {
+            $verificationByExam[(int) $verificationRow->exam_id] = [
+                'verified' => (int) $verificationRow->verified_count,
+                'total' => (int) $verificationRow->total_count,
+            ];
+        }
+        $labsVerification = [
+            'verified' => \App\Models\Lab::whereNotNull('verified_at')->count(),
+            'total' => \App\Models\Lab::count(),
+        ];
+    }
+@endphp
 @forelse ($exams as $exam)
     @php
         $activePlan = auth()->user()?->plan;
@@ -19,6 +45,29 @@
                     <span aria-hidden="true">·</span>
                     <span class="value">{{ getAmount($exam->pass_percentage) }}% @lang('Pass Mark')</span>
                 </div>
+                @if ($showVerificationCounts)
+                    @php
+                        $verificationCounts = null;
+                        if ($exam->isLabs()) {
+                            $verificationCounts = $labsVerification;
+                        } else {
+                            $verificationCounts = ['verified' => 0, 'total' => 0];
+                            foreach ($exam->sourceExamIds() as $sourceExamId) {
+                                if (isset($verificationByExam[$sourceExamId])) {
+                                    $verificationCounts['verified'] += $verificationByExam[$sourceExamId]['verified'];
+                                    $verificationCounts['total'] += $verificationByExam[$sourceExamId]['total'];
+                                }
+                            }
+                        }
+                    @endphp
+                    @if ($verificationCounts && $verificationCounts['total'] > 0)
+                        <div class="exam-view-verify mb-2" style="font-size: 12px; line-height: 1.4;">
+                            <span class="text--success">@lang('Verified'): {{ $verificationCounts['verified'] }}</span>
+                            <span aria-hidden="true">·</span>
+                            <span class="text--danger">@lang('Unverified'): {{ $verificationCounts['total'] - $verificationCounts['verified'] }}</span>
+                        </div>
+                    @endif
+                @endif
                 <h5 class="exam-view-title">
                     <a href="{{ $examUrl }}" title="{{ __($exam->title) }}">{{ __($exam->title) }}</a>
                 </h5>

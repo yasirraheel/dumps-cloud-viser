@@ -610,6 +610,72 @@ class ExamController extends Controller {
         ]);
     }
 
+    /**
+     * Silent correctness check for one question, used by the runner to
+     * refresh the nav colour of a question that was already known to be
+     * incorrect (for example in a retake of incorrect questions) when
+     * the user changes its answer. Unlike revealAnswer it saves
+     * nothing: the attempt is not committed, not revealed, and the
+     * response carries no correct option ids or explanation, only
+     * whether the submitted selection is correct plus the live score
+     * as it would stand with that selection applied.
+     */
+    public function checkAnswer(Request $request, $id, $index) {
+        $attempt = $this->activeAttempt($id);
+        $this->validateExamAccess($request, $attempt);
+        $exam = Exam::active()->running()->whereKey($attempt->exam_id)->firstOrFail();
+        $allQuestionIds = $this->attemptQuestionIds($exam, $attempt);
+        $flowIds = $this->flowQuestionIds($allQuestionIds, $attempt);
+        $index = (int) $index;
+        abort_if($index < 0 || $index >= count($flowIds), 404);
+
+        $questionId = $flowIds[$index];
+        $question = $this->loadQuestionForAttempt($exam, $questionId, $attempt);
+
+        // Drag-drop questions already re-check through their own
+        // confirm endpoint; this check covers option questions only.
+        abort_if($question->question_type === 'drag_drop', 422);
+
+        $answer = $request->input('answer');
+        $values = is_array($answer) ? array_values(array_unique(array_map('intval', $answer))) : (($answer === null || $answer === '') ? [] : [(int) $answer]);
+        $validIds = $question->options->pluck('id')->map(fn ($id) => (int) $id)->all();
+        abort_if(array_diff($values, $validIds), 422, 'Invalid answer option.');
+        abort_if(
+            $question->question_type === 'multiple_selection'
+                && count($values) > ExamScoreCalculator::requiredSelectionCount($question),
+            422,
+            'Too many options selected.'
+        );
+
+        $answers = (array) ($attempt->session_answers ?? []);
+        if ($values) {
+            $answers[$questionId] = $question->question_type === 'multiple_selection' ? $values : $values[0];
+        } else {
+            unset($answers[$questionId]);
+        }
+
+        $answerDataByQuestion = (array) ($attempt->session_answer_data ?? []);
+        $questionScore = ExamScoreCalculator::evaluate(
+            collect([$question]),
+            [$questionId => $answers[$questionId] ?? null],
+            [$questionId => $answerDataByQuestion[$questionId] ?? []],
+            [0],
+            (float) $exam->pass_percentage
+        )['question_results'][$questionId] ?? [];
+
+        // Hypothetical live score with this selection applied, computed
+        // on the in-memory attempt only; nothing is persisted.
+        $attempt->session_answers = $answers;
+        $liveScore = $this->liveScoreForAttempt($exam, $attempt, $allQuestionIds, $flowIds);
+
+        return response()->json([
+            'success' => true,
+            'is_correct' => (bool) ($questionScore['is_correct'] ?? false),
+            'answered' => !empty($questionScore['answered']),
+            'live_score' => $liveScore,
+        ]);
+    }
+
     public function confirmDragDrop(Request $request, $id, $index) {
         $attempt = $this->activeAttempt($id);
         $this->validateExamAccess($request, $attempt);

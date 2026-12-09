@@ -544,6 +544,7 @@
                 const totalQuestions=nav.length||Number(@json($questionCount));
                 const questionUrl='{{ route('user.exam.question', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const answerUrl='{{ route('user.exam.answer.reveal', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
+                const checkUrl='{{ route('user.exam.answer.check', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const dragConfirmUrl='{{ route('user.exam.drag-drop.confirm', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const saveUrl='{{ route('user.exam.session.save', $attendExam->id, false) }}';
                 const securityEventUrl='{{ route('user.exam.security.event', $attendExam->id, false) }}';
@@ -558,6 +559,8 @@
                 let attemptedIndexes=new Set((@json($sessionAttempted)||[]).map(Number));
                 let committed=new Set((@json($sessionCommitted)||[]).map(Number));
                 let incorrectIndexes=new Set((@json($sessionIncorrect)||[]).map(Number));
+                const recheckable=new Set((@json($sessionIncorrect)||[]).map(Number));
+                const recheckSeq=new Map();
                 let answeredIndexes=new Set((@json($answeredIndexes)||[]).map(Number));
                 let secondsRemaining=@json($sessionRemaining);
                 let timerPaused=Boolean(@json($sessionPaused))||document.hidden,loading=false,submitting=false,submittedByTimer=false;
@@ -876,6 +879,23 @@
                         renderFeedback(result,payload);updateScore(result.live_score);refresh();await persistSession();return true;
                     }catch(error){notify('error',!navigator.onLine?'@lang('No internet connection. Please reconnect and try again.')':'@lang('Unable to check this answer. Please try again.')');return false}
                     finally{if(ownsLoading){loading=false;refresh();hideActionLoader()}}
+                }
+                async function recheckSelection(){
+                    const index=current;
+                    if(revealed.has(index)||committed.has(index))return;
+                    if(!incorrectIndexes.has(index)&&!recheckable.has(index))return;
+                    const node=step();if(!node||node.querySelector('.drag-question'))return;
+                    if(!hasAnswer()){incorrectIndexes.add(index);refresh();return}
+                    const payload=currentPayload();
+                    const seq=(recheckSeq.get(index)||0)+1;recheckSeq.set(index,seq);
+                    try{
+                        const {response,payload:result}=await fetchJsonWithTimeout(checkUrl.replace('__INDEX__',String(index)),{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({answer:payload.answer,answer_data:payload.answerData})},12000);
+                        if(!response.ok||recheckSeq.get(index)!==seq)return;
+                        if(result.is_correct)incorrectIndexes.delete(index);else incorrectIndexes.add(index);
+                        recheckable.add(index);
+                        if(result.live_score)updateScore(result.live_score);
+                        refresh();
+                    }catch(error){/* Keep the current nav colour when the check cannot run. */}
                 }
                 function bindDrag(){
                     const question=document.querySelector('.drag-question');
@@ -1492,7 +1512,7 @@
                         input.addEventListener('change',()=>{
                             if(input.type==='checkbox'&&input.checked&&multipleInputs.filter(option=>option.checked).length>selectionLimit){input.checked=false;return}
                             if(hasAnswer())answeredIndexes.add(current);else answeredIndexes.delete(current);
-                            refresh();persistSession()
+                            refresh();persistSession();recheckSelection()
                         })
                     });
                     bindImageViewers(node);syncFooterVerify(node);syncFooterSource(node);bindDrag();refresh();
