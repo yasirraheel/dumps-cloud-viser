@@ -460,6 +460,18 @@
         .exam-flow-footer > #labPrevBtn {
             justify-self: start;
         }
+        .exam-flow-footer .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 44px;
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+        .exam-flow-footer .exam-flow-center-actions,
+        .exam-flow-footer .exam-flow-navigation {
+            align-items: center;
+        }
         .exam-verify-meta {
             font-size: 0.78rem;
             color: hsl(var(--white) / 0.6);

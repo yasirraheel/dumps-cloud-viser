@@ -46,17 +46,12 @@
     }
 @endphp
 
-<article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" id="question-{{ $question->id }}">
+<article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" data-verify-can="{{ $canViewOriginalSource ? '1' : '0' }}" data-verify-verified="{{ $isVerified ? '1' : '0' }}"@if ($canViewOriginalSource) data-verify-url="{{ $verifyUrl ?? '' }}" data-unverify-url="{{ $unverifyUrl ?? '' }}"@endif id="question-{{ $question->id }}">
     <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span>@if ((int) ($question->sort_order ?? 0) > 0)<span class="question-original-order">@lang('Original') #{{ (int) $question->sort_order }}</span>@endif<span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif @if ($isVerified)<span class="question-verify-badge is-verified" data-verify-badge><i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')</span>@else<span class="question-verify-badge is-unverified" data-verify-badge><i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')</span>@endif</div>
     @if ($canViewOriginalSource)
         <div class="exam-verify-row" data-verify-row>
             @if ($isVerified)
                 <span class="exam-verify-meta">@lang('Verified by') {{ $verifierName ?: __('Unknown') }}@if ($verifiedAtLabel) &middot; {{ $verifiedAtLabel }}@endif</span>
-                @if (!empty($unverifyUrl))
-                    <button type="button" class="btn btn--sm btn-outline--danger" data-unverify-question="{{ $question->id }}" data-unverify-url="{{ $unverifyUrl }}" data-verify-url="{{ $verifyUrl ?? '' }}"><i class="las la-times-circle" aria-hidden="true"></i> @lang('Unverify')</button>
-                @endif
-            @elseif (!empty($verifyUrl))
-                <button type="button" class="btn btn--sm btn-outline--success" data-verify-question="{{ $question->id }}" data-verify-url="{{ $verifyUrl }}" data-unverify-url="{{ $unverifyUrl ?? '' }}"><i class="las la-check-circle" aria-hidden="true"></i> @lang('Mark as Verified')</button>
             @endif
         </div>
     @endif

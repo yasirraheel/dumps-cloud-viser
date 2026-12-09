@@ -66,7 +66,7 @@
                             @include('Template::user.exams.partials.question', ['question' => $question, 'questionIndex' => $sessionIndex, 'savedAnswer' => $savedAnswer, 'savedDragData' => $savedDragData, 'revealed' => in_array($sessionIndex, $sessionRevealed), 'dragFeedback' => $dragFeedback, 'verifyUrl' => route('user.exam.question.verify', $attendExam->id, false), 'unverifyUrl' => route('user.exam.question.unverify', $attendExam->id, false)])
                         </div>
 
-                        <div class="exam-flow-footer"><button type="button" class="btn btn--dark" id="previousQuestion"><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button><div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button></div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
+                        <div class="exam-flow-footer"><button type="button" class="btn btn--dark" id="previousQuestion"><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button><div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button><button type="button" class="btn btn--sm btn-outline--success d-none" id="footerVerifyAction"><i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Mark as Verified')</span></button></div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
                     </main>
                     <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }}" data-go-to="{{ $key }}">{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div><div class="exam-nav-legend"><span class="legend-dot answered"></span> @lang('Answered') <span class="legend-dot review"></span> @lang('Review') <span class="legend-dot incorrect"></span> @lang('Incorrect') <span class="legend-lock"><i class="las la-lock" aria-hidden="true"></i> @lang('Locked')</span></div></div></aside>
                 </div>
@@ -255,6 +255,21 @@
         }
         .exam-flow-footer > #previousQuestion {
             justify-self: start;
+        }
+        .exam-flow-footer .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 44px;
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+        .exam-flow-footer .exam-flow-center-actions,
+        .exam-flow-footer .exam-flow-navigation {
+            align-items: center;
+        }
+        .exam-verify-row:empty {
+            display: none;
         }
         .source-modal__box.is-resized {
             max-width: 96vw;
@@ -1255,96 +1270,68 @@
                         resizeGrip.addEventListener('pointercancel',endResize);
                     }
                 }
-                function bindVerify(node){
-                    const button=node.querySelector('[data-verify-question]');
-                    if(!button||button.dataset.verifyBound)return;
-                    button.dataset.verifyBound='true';
-                    button.addEventListener('click',async ()=>{
-                        const url=button.dataset.verifyUrl;
-                        if(!url)return;
-                        button.disabled=true;
-                        try{
-                            const response=await fetch(url,{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({question_id:Number(button.dataset.verifyQuestion)})});
-                            const payload=await response.json().catch(()=>({}));
-                            if(!response.ok||!payload.success)throw new Error('Verify failed');
-                            if(payload.exam_access_token)examAccessToken=payload.exam_access_token;
-                            if(payload.exam_access_expires)examAccessExpires=payload.exam_access_expires;
-                            if(payload.csrf_token)csrfToken=payload.csrf_token;
-                            const badge=node.querySelector('[data-verify-badge]');
+                const footerVerifyBtn=document.getElementById('footerVerifyAction');
+                function syncFooterVerify(node){
+                    if(!footerVerifyBtn)return;
+                    const can=node&&node.dataset.verifyCan==='1';
+                    const verified=node&&node.dataset.verifyVerified==='1';
+                    const url=verified?node?.dataset.unverifyUrl:node?.dataset.verifyUrl;
+                    if(!can||!url){footerVerifyBtn.classList.add('d-none');footerVerifyBtn.dataset.questionId='';footerVerifyBtn.dataset.verifyMode='';return}
+                    footerVerifyBtn.dataset.questionId=node.dataset.questionId||'';
+                    footerVerifyBtn.dataset.verifyMode=verified?'unverify':'verify';
+                    footerVerifyBtn.dataset.verifyUrl=node.dataset.verifyUrl||'';
+                    footerVerifyBtn.dataset.unverifyUrl=node.dataset.unverifyUrl||'';
+                    footerVerifyBtn.className='btn btn--sm '+(verified?'btn-outline--danger':'btn-outline--success');
+                    footerVerifyBtn.innerHTML=verified?'<i class="las la-times-circle" aria-hidden="true"></i><span>'+'@lang('Unverify')'+'</span>':'<i class="las la-check-circle" aria-hidden="true"></i><span>'+'@lang('Mark as Verified')'+'</span>';
+                    footerVerifyBtn.classList.remove('d-none');
+                }
+                footerVerifyBtn?.addEventListener('click',async ()=>{
+                    const node=step();if(!node)return;
+                    const mode=footerVerifyBtn.dataset.verifyMode;
+                    const url=mode==='unverify'?footerVerifyBtn.dataset.unverifyUrl:footerVerifyBtn.dataset.verifyUrl;
+                    const questionId=Number(footerVerifyBtn.dataset.questionId||node.dataset.questionId||0);
+                    if(!url||!questionId)return;
+                    footerVerifyBtn.disabled=true;
+                    try{
+                        const response=await fetch(url,{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({question_id:questionId})});
+                        const payload=await response.json().catch(()=>({}));
+                        if(!response.ok||!payload.success)throw new Error('Verify toggle failed');
+                        if(payload.exam_access_token)examAccessToken=payload.exam_access_token;
+                        if(payload.exam_access_expires)examAccessExpires=payload.exam_access_expires;
+                        if(payload.csrf_token)csrfToken=payload.csrf_token;
+                        const badge=node.querySelector('[data-verify-badge]');
+                        const row=node.querySelector('[data-verify-row]');
+                        if(mode==='verify'){
+                            node.dataset.verifyVerified='1';
                             if(badge){
                                 badge.classList.remove('is-unverified');
                                 badge.classList.add('is-verified');
                                 badge.innerHTML='<i class="las la-check-circle" aria-hidden="true"></i> '+'@lang('Verified')';
                             }
-                            const row=node.querySelector('[data-verify-row]');
                             if(row){
                                 const meta=document.createElement('span');
                                 meta.className='exam-verify-meta';
-                                meta.textContent='@lang('Verified by') '+(payload.verified_by_name||'')+(payload.verified_at_label?' · '+payload.verified_at_label:'');
+                                meta.textContent='@lang('Verified by') '+(payload.verified_by_name||'')+(payload.verified_at_label?' \u00b7 '+payload.verified_at_label:'');
                                 row.innerHTML='';
                                 row.appendChild(meta);
-                                if(button.dataset.unverifyUrl){
-                                    const unBtn=document.createElement('button');
-                                    unBtn.type='button';
-                                    unBtn.className='btn btn--sm btn-outline--danger';
-                                    unBtn.dataset.unverifyQuestion=button.dataset.verifyQuestion;
-                                    unBtn.dataset.unverifyUrl=button.dataset.unverifyUrl;
-                                    unBtn.dataset.verifyUrl=url;
-                                    unBtn.innerHTML='<i class="las la-times-circle" aria-hidden="true"></i> '+'@lang('Unverify')';
-                                    row.appendChild(unBtn);
-                                    bindUnverify(node);
-                                }
                             }
                             notify('success','@lang('Question marked as verified.')');
-                        }catch(error){
-                            button.disabled=false;
-                            notify('error','@lang('Unable to verify this question. Please try again.')');
-                        }
-                    });
-                }
-                function bindUnverify(node){
-                    const button=node.querySelector('[data-unverify-question]');
-                    if(!button||button.dataset.unverifyBound)return;
-                    button.dataset.unverifyBound='true';
-                    button.addEventListener('click',async ()=>{
-                        const url=button.dataset.unverifyUrl;
-                        if(!url)return;
-                        button.disabled=true;
-                        try{
-                            const response=await fetch(url,{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({question_id:Number(button.dataset.unverifyQuestion)})});
-                            const payload=await response.json().catch(()=>({}));
-                            if(!response.ok||!payload.success)throw new Error('Unverify failed');
-                            if(payload.exam_access_token)examAccessToken=payload.exam_access_token;
-                            if(payload.exam_access_expires)examAccessExpires=payload.exam_access_expires;
-                            if(payload.csrf_token)csrfToken=payload.csrf_token;
-                            const badge=node.querySelector('[data-verify-badge]');
+                        }else{
+                            node.dataset.verifyVerified='0';
                             if(badge){
                                 badge.classList.remove('is-verified');
                                 badge.classList.add('is-unverified');
                                 badge.innerHTML='<i class="las la-exclamation-circle" aria-hidden="true"></i> '+'@lang('Unverified')';
                             }
-                            const row=node.querySelector('[data-verify-row]');
-                            if(row){
-                                row.innerHTML='';
-                                if(button.dataset.verifyUrl){
-                                    const verifyBtn=document.createElement('button');
-                                    verifyBtn.type='button';
-                                    verifyBtn.className='btn btn--sm btn-outline--success';
-                                    verifyBtn.dataset.verifyQuestion=button.dataset.unverifyQuestion;
-                                    verifyBtn.dataset.verifyUrl=button.dataset.verifyUrl;
-                                    verifyBtn.dataset.unverifyUrl=url;
-                                    verifyBtn.innerHTML='<i class="las la-check-circle" aria-hidden="true"></i> '+'@lang('Mark as Verified')';
-                                    row.appendChild(verifyBtn);
-                                    bindVerify(node);
-                                }
-                            }
+                            if(row)row.innerHTML='';
                             notify('success','@lang('Question verification removed.')');
-                        }catch(error){
-                            button.disabled=false;
-                            notify('error','@lang('Unable to unverify this question. Please try again.')');
                         }
-                    });
-                }
+                        syncFooterVerify(node);
+                    }catch(error){
+                        notify('error',mode==='unverify'?'@lang('Unable to unverify this question. Please try again.')':'@lang('Unable to verify this question. Please try again.')');
+                    }
+                    footerVerifyBtn.disabled=false;
+                });
                 function bindCurrent(){
                     const node=step();if(!node)return;
                     const multipleInputs=[...node.querySelectorAll('.answer-input[type="checkbox"]')];
@@ -1359,7 +1346,7 @@
                             refresh();persistSession()
                         })
                     });
-                    bindImageViewers(node);bindVerify(node);bindUnverify(node);bindDrag();refresh();
+                    bindImageViewers(node);syncFooterVerify(node);bindDrag();refresh();
                 }
                 async function loadQuestion(index,actionTitle='@lang('Loading question')'){
                     if(loading||index<0||index>=totalQuestions)return;
