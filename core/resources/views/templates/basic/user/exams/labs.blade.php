@@ -102,7 +102,6 @@
                         <strong>Lab <span id="labCurrentNum">1</span>/{{ $totalLabs }}</strong>
                         <small>{{ $allowedLabCount }}/{{ $totalLabs }} @lang('Unlocked')</small>
                     </span>
-                    <span class="question-verify-badge {{ $initialLabVerified ? 'is-verified' : 'is-unverified' }}" id="labVerifyBadge" data-lab-verify-badge>@if ($initialLabVerified)<i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')@else<i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')@endif</span>
                     <button type="button" class="btn btn--sm btn-outline--info" id="labScratchToggle">
                         <i class="las la-terminal" aria-hidden="true"></i>
                         <span>@lang('CLI & Notes')</span>
@@ -113,6 +112,7 @@
                         <i class="las la-expand" data-fullscreen-icon aria-hidden="true"></i>
                         <span class="exam-fullscreen-label" data-fullscreen-label>@lang('Full screen')</span>
                     </button>
+                    <span class="question-verify-badge {{ $initialLabVerified ? 'is-verified' : 'is-unverified' }}" id="labVerifyBadge" data-lab-verify-badge>@if ($initialLabVerified)<i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')@else<i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')@endif</span>
                 </div>
             </header>
 
@@ -1216,7 +1216,7 @@
                         verifyRowEl.innerHTML = '';
                     } else if (lab.verified) {
                         verifyRowEl.classList.remove('d-none');
-                        verifyRowEl.innerHTML = `<span class="exam-verify-meta">@lang("Verified by") ${escapeHtml(lab.verified_by_name || '@lang("Unknown")')}${lab.verified_at_label ? ' &middot; ' + escapeHtml(lab.verified_at_label) : ''}</span><button type="button" class="btn btn--sm btn-outline--danger" data-lab-unverify><i class="las la-times-circle" aria-hidden="true"></i> @lang("Unverify")</button>`;
+                        verifyRowEl.innerHTML = `<button type="button" class="btn btn--sm btn-outline--danger" data-lab-unverify><i class="las la-times-circle" aria-hidden="true"></i> @lang("Unverify")</button>`;
                     } else {
                         verifyRowEl.classList.remove('d-none');
                         verifyRowEl.innerHTML = `<button type="button" class="btn btn--sm btn-outline--success" data-lab-verify><i class="las la-check-circle" aria-hidden="true"></i> @lang("Mark as Verified")</button>`;

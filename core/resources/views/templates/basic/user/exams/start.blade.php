@@ -1300,20 +1300,12 @@
                         if(payload.exam_access_expires)examAccessExpires=payload.exam_access_expires;
                         if(payload.csrf_token)csrfToken=payload.csrf_token;
                         const badge=node.querySelector('[data-verify-badge]');
-                        const row=node.querySelector('[data-verify-row]');
                         if(mode==='verify'){
                             node.dataset.verifyVerified='1';
                             if(badge){
                                 badge.classList.remove('is-unverified');
                                 badge.classList.add('is-verified');
                                 badge.innerHTML='<i class="las la-check-circle" aria-hidden="true"></i> '+'@lang('Verified')';
-                            }
-                            if(row){
-                                const meta=document.createElement('span');
-                                meta.className='exam-verify-meta';
-                                meta.textContent='@lang('Verified by') '+(payload.verified_by_name||'')+(payload.verified_at_label?' \u00b7 '+payload.verified_at_label:'');
-                                row.innerHTML='';
-                                row.appendChild(meta);
                             }
                             notify('success','@lang('Question marked as verified.')');
                         }else{
@@ -1323,7 +1315,6 @@
                                 badge.classList.add('is-unverified');
                                 badge.innerHTML='<i class="las la-exclamation-circle" aria-hidden="true"></i> '+'@lang('Unverified')';
                             }
-                            if(row)row.innerHTML='';
                             notify('success','@lang('Question verification removed.')');
                         }
                         syncFooterVerify(node);

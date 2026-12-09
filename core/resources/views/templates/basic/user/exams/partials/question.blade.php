@@ -31,30 +31,10 @@
         ? (\Illuminate\Support\Str::startsWith($originalSourceImage, ['http://', 'https://']) ? $originalSourceImage : asset($originalSourceImage))
         : null;
     $isVerified = !empty($question->verified_at);
-    $verifierName = null;
-    $verifiedAtLabel = null;
-    if ($isVerified) {
-        $verifiedAtLabel = $question->verified_at instanceof \Carbon\Carbon
-            ? $question->verified_at->format('d M Y, h:i A')
-            : (string) $question->verified_at;
-        if ($canViewOriginalSource && !empty($question->verified_by)) {
-            $verifierUser = \App\Models\User::whereKey($question->verified_by)->first(['firstname', 'lastname', 'username']);
-            if ($verifierUser) {
-                $verifierName = trim(($verifierUser->firstname ?? '') . ' ' . ($verifierUser->lastname ?? '')) ?: ($verifierUser->username ?? null);
-            }
-        }
-    }
 @endphp
 
 <article class="exam-step exam-question-card is-active" data-index="{{ $questionIndex }}" data-question-id="{{ $question->id }}" data-question-type="{{ $type }}" data-required-selections="{{ $requiredSelectionCount }}" data-verify-can="{{ $canViewOriginalSource ? '1' : '0' }}" data-verify-verified="{{ $isVerified ? '1' : '0' }}"@if ($canViewOriginalSource) data-verify-url="{{ $verifyUrl ?? '' }}" data-unverify-url="{{ $unverifyUrl ?? '' }}"@endif id="question-{{ $question->id }}">
     <div class="exam-question-meta"><span class="exam-question-number">{{ $questionIndex + 1 }}</span>@if ((int) ($question->sort_order ?? 0) > 0)<span class="question-original-order">@lang('Original') #{{ (int) $question->sort_order }}</span>@endif<span class="question-type-badge">{{ ucwords(str_replace('_', ' ', $type)) }}</span>@if (!empty($question->duplicate_reference))<span class="question-type-badge">{{ $question->duplicate_reference }}</span>@endif @if ($isVerified)<span class="question-verify-badge is-verified" data-verify-badge><i class="las la-check-circle" aria-hidden="true"></i> @lang('Verified')</span>@else<span class="question-verify-badge is-unverified" data-verify-badge><i class="las la-exclamation-circle" aria-hidden="true"></i> @lang('Unverified')</span>@endif</div>
-    @if ($canViewOriginalSource)
-        <div class="exam-verify-row" data-verify-row>
-            @if ($isVerified)
-                <span class="exam-verify-meta">@lang('Verified by') {{ $verifierName ?: __('Unknown') }}@if ($verifiedAtLabel) &middot; {{ $verifiedAtLabel }}@endif</span>
-            @endif
-        </div>
-    @endif
     @if ($questionTitleIsList)
         <div class="exam-qsn-title exam-qsn-title--structured">
             <p>{{ $questionTitleIntro }}</p>
