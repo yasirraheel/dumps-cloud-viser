@@ -57,7 +57,7 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <small class="text--white exam-settings-note exam-settings-note--simulation" id="simulationNote" @if ($examSettings['mode'] !== 'simulation') hidden @endif>{{ __('Simulation selects :min% to :max% random questions from this bank. The All Questions bank selects :min to :max questions from the complete pool.', ['min' => $simulationSettings['question_min'], 'max' => $simulationSettings['question_max']]) }}</small>
+                                    <small class="text--white exam-settings-note exam-settings-note--simulation" id="simulationNote" @if ($examSettings['mode'] !== 'simulation') hidden @endif>@if ($exam->isAggregate()){{ __('Simulation selects :min to :max random questions from the complete pool.', ['min' => $simulationSettings['question_min'], 'max' => $simulationSettings['question_max']]) }}@else{{ __('Simulation selects :min% to :max% random questions from this bank.', ['min' => $simulationSettings['question_min'], 'max' => $simulationSettings['question_max']]) }}@endif</small>
                                 </div>
 
                                 <div class="mb-4">
