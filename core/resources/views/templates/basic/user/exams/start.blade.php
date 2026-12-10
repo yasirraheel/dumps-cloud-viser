@@ -183,34 +183,27 @@
         .question-nav-item.is-verified {
             position: relative;
         }
-        .question-nav-item.is-verified::before {
-            content: '';
-            position: absolute;
-            top: -6px;
-            right: -6px;
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            background: hsl(199 89% 48%);
-            border: 2px solid hsl(var(--section-bg));
-            z-index: 2;
-        }
         .question-nav-item.is-verified::after {
             content: '';
             position: absolute;
-            top: -2.5px;
-            right: -3.5px;
-            width: 4px;
-            height: 8px;
-            border-right: 2px solid #fff;
-            border-bottom: 2px solid #fff;
-            transform: rotate(45deg);
-            z-index: 3;
+            top: -7px;
+            right: -7px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background-color: hsl(199 89% 48%);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.8l5.4 5.4L20 6.8'/%3E%3C/svg%3E");
+            background-size: 9px 9px;
+            background-position: center;
+            background-repeat: no-repeat;
+            border: 2px solid hsl(var(--section-bg));
+            box-shadow: 0 1px 4px hsl(0 0% 0% / 0.45);
+            z-index: 2;
         }
         .exam-nav-legend {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 7px 12px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px 10px;
             align-items: center;
         }
         .legend-item {
@@ -254,19 +247,12 @@
             width: 13px;
             height: 13px;
             border-radius: 50%;
-            background: hsl(199 89% 48%);
+            background-color: hsl(199 89% 48%);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.8l5.4 5.4L20 6.8'/%3E%3C/svg%3E");
+            background-size: 7px 7px;
+            background-position: center;
+            background-repeat: no-repeat;
             border: 2px solid hsl(var(--section-bg));
-        }
-        .legend-chip .legend-badge::after {
-            content: '';
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: 3px;
-            height: 6px;
-            border-right: 2px solid #fff;
-            border-bottom: 2px solid #fff;
-            transform: translate(-50%, -58%) rotate(45deg);
         }
         .exam-clock.is-sync-hold {
             opacity: 0.55;
