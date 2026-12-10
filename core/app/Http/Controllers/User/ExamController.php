@@ -111,6 +111,12 @@ class ExamController extends Controller {
         $flowQuestionIds = $this->flowQuestionIds($allQuestionIds, $attendExam);
         $questionCount = count($flowQuestionIds);
         abort_if($questionCount < 1, 404, 'This exam has no active questions.');
+        if ($this->isCustomAttempt($attendExam)) {
+            // A custom exam's question set is exactly its saved flow. The
+            // primary bank's full size must not render locked bubbles or
+            // scale the timer label for questions that are not in this exam.
+            $availableQuestionCount = $questionCount;
+        }
 
         $settings = $attendExam->exam_settings
             ? $this->settingsForAttempt($attendExam)
@@ -159,7 +165,12 @@ class ExamController extends Controller {
         foreach ($flowQuestionIds as $index => $questionId) {
             $hasSavedAnswer = array_key_exists($questionId, $sessionAnswers);
             $hasSavedDragAnswer = !empty($sessionAnswerData[$questionId] ?? []);
-            if ($hasSavedAnswer || $hasSavedDragAnswer) {
+            // The live score also counts answers already stored as exam
+            // answer rows (for example a retake that keeps previous answers).
+            // The nav board must use the same source, otherwise answered
+            // questions render unanswered while the score counts them.
+            $hasScoredAnswer = !empty($liveScore['question_results'][$questionId]['answered']);
+            if ($hasSavedAnswer || $hasSavedDragAnswer || $hasScoredAnswer) {
                 $answeredIndexes[] = $index;
             }
         }
@@ -172,6 +183,7 @@ class ExamController extends Controller {
         $question          = $this->loadQuestionForAttempt($exam, $flowQuestionIds[$sessionIndex], $attendExam);
         $savedAnswer       = $sessionAnswers[(string) $question->id] ?? $sessionAnswers[$question->id] ?? null;
         $savedDragData     = $sessionAnswerData[(string) $question->id] ?? $sessionAnswerData[$question->id] ?? [];
+        [$savedAnswer, $savedDragData] = $this->storedAnswerFallback($attendExam, $question, $savedAnswer, (array) $savedDragData);
         $currentGlobalIndex = array_search((string) $question->id, $allQuestionIds, true);
         $isQuestionCommitted = $currentGlobalIndex !== false
             && in_array((int) $currentGlobalIndex, array_map('intval', (array) ($attendExam->committed_questions ?? [])), true);
@@ -760,6 +772,7 @@ class ExamController extends Controller {
         $sessionAnswerData = $attendExam->session_answer_data ?? [];
         $savedAnswer = $sessionAnswers[(string) $question->id] ?? $sessionAnswers[$question->id] ?? null;
         $savedDragData = $sessionAnswerData[(string) $question->id] ?? $sessionAnswerData[$question->id] ?? [];
+        [$savedAnswer, $savedDragData] = $this->storedAnswerFallback($attendExam, $question, $savedAnswer, (array) $savedDragData);
         $questionIndex = $index;
         $globalIndex = array_search((string) $question->id, $allQuestionIds, true);
         $revealed = $globalIndex !== false && in_array((int) $globalIndex, array_map('intval', (array) ($attendExam->revealed_questions ?? [])), true);
@@ -1365,6 +1378,9 @@ class ExamController extends Controller {
 
         $availableQuestionCount = count($this->orderedQuestionIds($exam));
         $allQuestionIds = $this->attemptQuestionIds($exam, $attendExam);
+        if ($this->isCustomAttempt($attendExam)) {
+            $availableQuestionCount = count($allQuestionIds);
+        }
         $user = auth()->user();
         if (!$user->plan?->allowsExam($exam)) {
             return to_route('pricing')->withNotify([['error', 'Your current plan does not include this exam bank.']]);
@@ -1434,6 +1450,8 @@ class ExamController extends Controller {
             $settings = $attendExam->exam_settings
                 ? $this->settingsForAttempt($attendExam)
                 : array_merge($this->defaultExamSettings(), ['timer' => 'legacy_duration']);
+            // Attempted progress belongs to the old attempt, not the retake.
+            unset($settings['attempted_questions']);
             $timer = (string) ($settings['timer'] ?? 'not_timed');
             $remainingSeconds = null;
             if ($timer !== 'not_timed') {
@@ -1491,6 +1509,9 @@ class ExamController extends Controller {
         $settings = $attendExam->exam_settings
             ? $this->settingsForAttempt($attendExam)
             : array_merge($this->defaultExamSettings(), ['timer' => 'legacy_duration']);
+        // Attempted progress belongs to the submitted run, not the retake.
+        unset($settings['attempted_questions']);
+        $attendExam->exam_settings = $settings;
         $timer = (string) ($settings['timer'] ?? 'not_timed');
         $attendExam->is_paused = false;
         if ($timer === 'not_timed') {
@@ -1931,6 +1952,42 @@ class ExamController extends Controller {
         return $question;
     }
 
+    private function storedAnswerFallback(AttendExam $attempt, Question $question, $savedAnswer, array $savedDragData): array
+    {
+        if ($savedAnswer !== null || !empty($savedDragData)) {
+            return [$savedAnswer, $savedDragData];
+        }
+
+        // Answers can already exist as stored exam answer rows while the
+        // session copy is empty (a retake keeps previous answers and the
+        // live score counts them). Surface that same answer in the runner
+        // so the selected option, Skip/Next state, and nav board agree
+        // with the score instead of showing the question as unanswered.
+        $rows = $attempt->examAnswer()->where('question_id', $question->id)->get();
+        if ($rows->isEmpty()) {
+            return [$savedAnswer, $savedDragData];
+        }
+
+        if ($question->question_type === 'drag_drop') {
+            $dragData = ExamScoreCalculator::decodeAnswerData($rows->first()?->answer_data);
+            return $dragData ? [1, $dragData] : [$savedAnswer, $savedDragData];
+        }
+
+        $optionIds = $rows->pluck('option_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->values()
+            ->all();
+        if (!$optionIds) {
+            return [$savedAnswer, $savedDragData];
+        }
+
+        return [
+            $question->question_type === 'multiple_selection' ? $optionIds : $optionIds[0],
+            $savedDragData,
+        ];
+    }
+
     private function liveScoreForAttempt(Exam $exam, AttendExam $attempt, array $allQuestionIds, array $flowQuestionIds, bool $includeQuestionResults = false): array
     {
         $questions = $this->questionQuery($exam, $attempt)->active()
@@ -2204,6 +2261,9 @@ class ExamController extends Controller {
         $availableQuestionCount = count($this->orderedQuestionIds($exam));
         $allQuestionIds = $this->attemptQuestionIds($exam, $attendExam);
         $questionIds = $this->flowQuestionIds($allQuestionIds, $attendExam);
+        if ($this->isCustomAttempt($attendExam)) {
+            $availableQuestionCount = count($questionIds);
+        }
         $attemptTimerLabel = !empty($attendExam->retake_question_ids) && $attendExam->remaining_seconds !== null
             ? ((int) ceil($attendExam->remaining_seconds / 60)) . ' minutes'
             : (($attemptSettings['timer'] ?? null) === 'legacy_duration'
