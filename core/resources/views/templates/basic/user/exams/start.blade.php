@@ -70,7 +70,7 @@
 
                         <div class="exam-flow-footer"><button type="button" class="btn btn--dark {{ ($preventBack ?? false) ? 'd-none' : '' }}" id="previousQuestion" @if ($preventBack ?? false) hidden aria-hidden="true" tabindex="-1" @endif><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm exam-source-toggle exam-source-icon-btn d-none" id="footerSourceAction" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button>@endif<div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm btn-outline--success d-none" id="footerVerifyAction"><i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Mark as Verified')</span></button>@endif</div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
                     </main>
-                    <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }} {{ in_array($key, $sessionVerified ?? [], true) ? 'is-verified' : '' }}" data-go-to="{{ $key }}">{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div>@unless ($isSimulation ?? false)<div class="exam-nav-legend"><span class="legend-item"><span class="legend-chip">1</span> @lang('Not attempted')</span><span class="legend-item"><span class="legend-chip is-answered">1</span> @lang('Answered')</span><span class="legend-item"><span class="legend-chip is-review">1</span> @lang('Review')</span><span class="legend-item"><span class="legend-chip is-incorrect">1</span> @lang('Incorrect')</span><span class="legend-item"><span class="legend-chip"><span class="legend-badge"></span>1</span> @lang('Verified')</span><span class="legend-item"><span class="legend-chip"><i class="las la-lock" aria-hidden="true"></i></span> @lang('Locked')</span></div>@endunless</div></aside>
+                    <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }} {{ in_array($key, $sessionUnverified ?? [], true) ? 'is-unverified' : '' }}" data-go-to="{{ $key }}" @if (in_array($key, $sessionUnverified ?? [], true)) title="@lang('Unverified question')" aria-label="@lang('Question :number, unverified', ['number' => $key + 1])" @endif>{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div>@unless ($isSimulation ?? false)<div class="exam-nav-legend"><span class="legend-item"><span class="legend-chip">1</span> @lang('Not attempted')</span><span class="legend-item"><span class="legend-chip is-answered">1</span> @lang('Answered')</span><span class="legend-item"><span class="legend-chip is-review">1</span> @lang('Review')</span><span class="legend-item"><span class="legend-chip is-incorrect">1</span> @lang('Incorrect')</span><span class="legend-item"><span class="legend-chip"><span class="legend-badge is-unverified"></span>1</span> @lang('Unverified')</span><span class="legend-item"><span class="legend-chip"><i class="las la-lock" aria-hidden="true"></i></span> @lang('Locked')</span></div>@endunless</div></aside>
                 </div>
                 <div class="exam-mobile-toolbar" id="examMobileToolbar">
                     <div class="exam-mobile-toolbar-top">
@@ -180,10 +180,10 @@
             border-color: hsl(38 92% 50% / 0.45);
             background: hsl(38 92% 50% / 0.1);
         }
-        .question-nav-item.is-verified {
+        .question-nav-item.is-unverified {
             position: relative;
         }
-        .question-nav-item.is-verified::after {
+        .question-nav-item.is-unverified::after {
             content: '';
             position: absolute;
             top: -7px;
@@ -191,8 +191,8 @@
             width: 16px;
             height: 16px;
             border-radius: 50%;
-            background-color: hsl(199 89% 48%);
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.8l5.4 5.4L20 6.8'/%3E%3C/svg%3E");
+            background-color: hsl(0 72% 51%);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
             background-size: 9px 9px;
             background-position: center;
             background-repeat: no-repeat;
@@ -265,6 +265,10 @@
             background: hsl(var(--danger) / 0.15);
             border-color: hsl(var(--danger));
             color: hsl(var(--danger));
+        }
+        .legend-chip .legend-badge.is-unverified {
+            background-color: hsl(0 72% 51%);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
         }
         .legend-chip .legend-badge {
             position: absolute;

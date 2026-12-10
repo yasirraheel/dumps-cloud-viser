@@ -233,8 +233,8 @@
                                         <span>{{ $lab->lab_number ?: ($idx + 1) }}</span>
                                     </button>
                                 @else
-                                    <button type="button" class="question-nav-item {{ $idx === ($initialLabIndex ?? 0) ? 'is-current' : '' }} {{ !empty($lab->verified_at) ? 'is-verified' : '' }}"
-                                        data-lab-go="{{ $idx }}">
+                                    <button type="button" class="question-nav-item {{ $idx === ($initialLabIndex ?? 0) ? 'is-current' : '' }} {{ empty($lab->verified_at) ? 'is-unverified' : '' }}"
+                                        data-lab-go="{{ $idx }}" @if (empty($lab->verified_at)) title="@lang('Unverified lab')" @endif>
                                         {{ $lab->lab_number ?: ($idx + 1) }}
                                     </button>
                                 @endif
@@ -244,7 +244,7 @@
                             <span class="legend-item"><span class="legend-chip">1</span> @lang('Not viewed')</span>
                             <span class="legend-item"><span class="legend-chip is-answered">1</span> @lang('Viewed')</span>
                             <span class="legend-item"><span class="legend-chip is-review">1</span> @lang('Review')</span>
-                            <span class="legend-item"><span class="legend-chip"><span class="legend-badge"></span>1</span> @lang('Verified')</span>
+                            <span class="legend-item"><span class="legend-chip"><span class="legend-badge is-unverified"></span>1</span> @lang('Unverified')</span>
                             <span class="legend-item"><span class="legend-chip"><i class="las la-lock" aria-hidden="true"></i></span> @lang('Locked')</span>
                         </div>
                         @if ($allowedLabCount < $totalLabs)
@@ -507,10 +507,10 @@
             font-size: 0.78rem;
             color: hsl(var(--white) / 0.6);
         }
-        .question-nav-item.is-verified {
+        .question-nav-item.is-unverified {
             position: relative;
         }
-        .question-nav-item.is-verified::after {
+        .question-nav-item.is-unverified::after {
             content: '';
             position: absolute;
             top: -7px;
@@ -518,8 +518,8 @@
             width: 16px;
             height: 16px;
             border-radius: 50%;
-            background-color: hsl(199 89% 48%);
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.8l5.4 5.4L20 6.8'/%3E%3C/svg%3E");
+            background-color: hsl(0 72% 51%);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
             background-size: 9px 9px;
             background-position: center;
             background-repeat: no-repeat;
@@ -566,6 +566,10 @@
             background: hsl(var(--danger) / 0.15);
             border-color: hsl(var(--danger));
             color: hsl(var(--danger));
+        }
+        .legend-chip .legend-badge.is-unverified {
+            background-color: hsl(0 72% 51%);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
         }
         .legend-chip .legend-badge {
             position: absolute;

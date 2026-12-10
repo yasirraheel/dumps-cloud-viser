@@ -147,6 +147,7 @@ class ExamController extends Controller {
                 $sessionVerified[] = $flowIndex;
             }
         }
+        $sessionUnverified = array_values(array_diff(array_keys($flowQuestionIds), $sessionVerified));
 
         $sessionAnswers    = $attendExam->session_answers ?? [];
         $sessionAnswerData = $attendExam->session_answer_data ?? [];
@@ -196,7 +197,7 @@ class ExamController extends Controller {
         return view('Template::user.exams.start', compact(
             'pageTitle', 'exam', 'attendExam', 'question', 'questionCount', 'savedAnswer', 'savedDragData',
             'sessionIndex', 'sessionRemaining', 'sessionPaused', 'sessionFlagged', 'sessionRevealed', 'sessionAttempted', 'answeredIndexes',
-            'sessionCommitted', 'sessionIncorrect', 'sessionVerified', 'settings', 'showAnswers', 'showLiveScore', 'timerLabel', 'liveScore', 'dragFeedback', 'availableQuestionCount',
+            'sessionCommitted', 'sessionIncorrect', 'sessionVerified', 'sessionUnverified', 'settings', 'showAnswers', 'showLiveScore', 'timerLabel', 'liveScore', 'dragFeedback', 'availableQuestionCount',
             'examAccessToken', 'examAccessTokenExpires', 'examSecurityEnabled', 'securityWatermarkSettings', 'isSimulation', 'preventBack'
         ));
     }
