@@ -212,11 +212,19 @@
             border-color: hsl(220 18% 62%);
             color: hsl(220 25% 82%);
         }
-        /* Keep the footer's grid shape so Next stays at the right edge:
-           the Previous slot stays in place, just invisible and inert. */
+        /* No Previous button and no empty slot: the remaining actions
+           stretch to the left edge and Next stays at the right edge. */
         .is-prevent-back #previousQuestion {
-            visibility: hidden !important;
-            pointer-events: none !important;
+            display: none !important;
+        }
+        @media (min-width: 992px) {
+            .is-prevent-back .exam-flow-footer {
+                grid-template-columns: auto 1fr auto;
+            }
+            .is-prevent-back .exam-flow-navigation {
+                grid-column: 3;
+                justify-self: end;
+            }
         }
         .exam-nav-legend {
             display: grid;
