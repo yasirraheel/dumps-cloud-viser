@@ -203,10 +203,11 @@ class ExamScoreCalculator
         if (preg_match('/^step\b/i', $target) || preg_match('/command\b/i', $target)) {
             return $target;
         }
+        $target = rtrim($target, '.');
         if (preg_match('/^(.+?)\s*\d+$/', $target, $matches)) {
             return trim($matches[1]);
         }
-        return $target;
+        return trim($target);
     }
 
     private static function normalizeOptionIds(mixed $value): array
