@@ -558,11 +558,26 @@ class ExamController extends Controller {
     public function revealAnswer(Request $request, $id, $index) {
         $attempt = $this->activeAttempt($id);
         $this->validateExamAccess($request, $attempt);
+        // Server-side enforcement: hiding the button is not enough. The
+        // answer is revealed only when this attempt allows Show Answer
+        // and the user's plan includes explanations.
+        $attemptSettings = $this->settingsForAttempt($attempt);
+        abort_if(
+            empty($attemptSettings['include_show_answer'])
+                || !(auth()->user()?->plan?->hasFeature('answer_explanations') ?? false),
+            403,
+            'Show Answer is disabled for this attempt.'
+        );
         $exam = Exam::active()->running()->whereKey($attempt->exam_id)->firstOrFail();
         $allQuestionIds = $this->attemptQuestionIds($exam, $attempt);
         $flowIds = $this->flowQuestionIds($allQuestionIds, $attempt);
         $index = (int) $index;
         abort_if($index < 0 || $index >= count($flowIds), 404);
+        abort_if(
+            $this->preventBackForAttempt($attempt) && $index < (int) ($attempt->current_question ?? 0),
+            403,
+            'Going back to previous questions is not allowed in simulation mode.'
+        );
 
         $questionId = $flowIds[$index];
         $question = $this->loadQuestionForAttempt($exam, $questionId, $attempt);
@@ -626,7 +641,7 @@ class ExamController extends Controller {
             'is_correct' => (bool) ($questionScore['is_correct'] ?? false),
             'correct_matches' => $questionScore['correct_matches'] ?? [],
             'explanation' => $question->explanationForDisplayedOptionOrder() ?: '<p>' . __('No explanation has been added yet.') . '</p>',
-            'live_score' => $liveScore,
+            'live_score' => !empty($attemptSettings['show_score_live']) ? $liveScore : null,
         ]);
     }
 
@@ -643,6 +658,9 @@ class ExamController extends Controller {
     public function checkAnswer(Request $request, $id, $index) {
         $attempt = $this->activeAttempt($id);
         $this->validateExamAccess($request, $attempt);
+        // Server-side enforcement: simulation attempts never get a
+        // correctness check, even if the request is crafted by hand.
+        abort_if($this->isSimulationAttempt($attempt), 403, 'Answer checking is disabled in simulation mode.');
         $exam = Exam::active()->running()->whereKey($attempt->exam_id)->firstOrFail();
         $allQuestionIds = $this->attemptQuestionIds($exam, $attempt);
         $flowIds = $this->flowQuestionIds($allQuestionIds, $attempt);
@@ -692,7 +710,7 @@ class ExamController extends Controller {
             'success' => true,
             'is_correct' => (bool) ($questionScore['is_correct'] ?? false),
             'answered' => !empty($questionScore['answered']),
-            'live_score' => $liveScore,
+            'live_score' => !empty($this->settingsForAttempt($attempt)['show_score_live']) ? $liveScore : null,
         ]);
     }
 
@@ -733,6 +751,11 @@ class ExamController extends Controller {
 
         $globalIndex = array_search($questionId, array_map('strval', $allQuestionIds), true);
         abort_if($globalIndex === false, 404);
+        abort_if(
+            $this->preventBackForAttempt($attempt) && $index < (int) ($attempt->current_question ?? 0),
+            403,
+            'Going back to previous questions is not allowed in simulation mode.'
+        );
         $committed = array_map('intval', (array) ($attempt->committed_questions ?? []));
         $answers = (array) ($attempt->session_answers ?? []);
         $answerDataByQuestion = (array) ($attempt->session_answer_data ?? []);
@@ -753,6 +776,15 @@ class ExamController extends Controller {
             $attempt->committed_questions = array_values(array_unique($committed));
             $attempt->current_question = $index;
             $attempt->save();
+        }
+
+        // Server-side enforcement: simulation confirms and locks the
+        // matches but returns no correctness feedback at all.
+        if ($this->isSimulationAttempt($attempt)) {
+            return response()->json([
+                'success' => true,
+                'confirmed' => true,
+            ]);
         }
 
         $feedback = $this->dragDropFeedbackForQuestion($question, (array) ($answerDataByQuestion[$questionId] ?? $normalizedMatches));
@@ -899,7 +931,11 @@ class ExamController extends Controller {
             $globalIndex = array_search($questionId, $allQuestionIds, true);
             $alreadyCommitted = $globalIndex !== false
                 && in_array((int) $globalIndex, array_map('intval', (array) ($attendExam->committed_questions ?? [])), true);
-            if ($alreadyCommitted) {
+            $flowIndex = array_search($questionId, $questionIds, true);
+            $isPreviousQuestion = $this->preventBackForAttempt($attendExam)
+                && $flowIndex !== false
+                && $flowIndex < (int) ($attendExam->current_question ?? 0);
+            if ($alreadyCommitted || $isPreviousQuestion) {
                 $questionId = null;
             }
         }

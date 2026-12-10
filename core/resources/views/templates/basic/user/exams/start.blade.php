@@ -1114,9 +1114,9 @@
                             committed.add(confirmedIndex);
                             attemptedIndexes.add(confirmedIndex);
                             answeredIndexes.add(confirmedIndex);
-                            if(result.is_correct)incorrectIndexes.delete(confirmedIndex);else incorrectIndexes.add(confirmedIndex);
+                            if(!isSimulation){if(result.is_correct)incorrectIndexes.delete(confirmedIndex);else incorrectIndexes.add(confirmedIndex);}
                             question.classList.add('is-confirmed');
-                            updateDragScore(result.is_correct);
+                            if(!isSimulation)updateDragScore(result.is_correct);
                         }catch(error){
                             notify('error','@lang('Unable to confirm these matches. Please try again.')');
                         }finally{
