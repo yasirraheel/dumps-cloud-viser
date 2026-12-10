@@ -1583,6 +1583,7 @@
                     }
                     if(index!==current)await recheckIndex(current,currentPayload(),!!step()?.querySelector('.drag-question'));
                     if(index!==current)attemptedIndexes.add(current);
+                    if(index!==current&&requiredActionComplete())committed.add(current);
                     loading=true;container.classList.add('is-loading');refresh();showActionLoader(actionTitle,'@lang('Your exam is being saved and the question is loading.')');
                     try{
                         const saved=await persistSession(index);

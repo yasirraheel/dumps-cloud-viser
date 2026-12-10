@@ -870,6 +870,14 @@ class ExamController extends Controller {
         if ($questionId !== null) {
             $questionId = (string) $questionId;
             abort_unless(in_array($questionId, $questionIds, true), 422, 'Invalid question.');
+            $globalIndex = array_search($questionId, $allQuestionIds, true);
+            $alreadyCommitted = $globalIndex !== false
+                && in_array((int) $globalIndex, array_map('intval', (array) ($attendExam->committed_questions ?? [])), true);
+            if ($alreadyCommitted) {
+                $questionId = null;
+            }
+        }
+        if ($questionId !== null) {
             $answer = $request->input('answer');
             $hasAnswer = is_array($answer) ? count($answer) > 0 : ($answer !== null && $answer !== '');
             if ($hasAnswer) {
