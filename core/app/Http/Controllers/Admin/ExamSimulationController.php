@@ -46,6 +46,9 @@ class ExamSimulationController extends Controller
             'allow_randomize_options' => $request->boolean('allow_randomize_options'),
             'allow_live_score' => $request->boolean('allow_live_score'),
             'allow_show_answer' => $request->boolean('allow_show_answer'),
+            'default_randomize_options' => $request->boolean('default_randomize_options'),
+            'default_live_score' => $request->boolean('default_live_score'),
+            'default_show_answer' => $request->boolean('default_show_answer'),
         ]);
 
         $general = gs();

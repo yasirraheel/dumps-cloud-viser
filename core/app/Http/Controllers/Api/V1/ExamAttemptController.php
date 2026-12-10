@@ -79,14 +79,14 @@ class ExamAttemptController extends Controller
             $settings['question_order'] = $simulationSettings['force_random_questions'] ? 'random' : $request->input('question_order');
             $settings['randomize_options'] = $simulationSettings['allow_randomize_options']
                 ? $request->boolean('randomize_options')
-                : false;
+                : $simulationSettings['default_randomize_options'];
             $settings['timer'] = $simulationSettings['timer'];
             $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
                 ? $request->boolean('include_show_answer')
-                : false;
+                : $simulationSettings['default_show_answer'];
             $settings['show_score_live'] = $simulationSettings['allow_live_score']
                 ? $request->boolean('show_score_live')
-                : false;
+                : $simulationSettings['default_live_score'];
             $settings['simulation_percent'] = $simulationPercent;
             $settings['simulation_count'] = min($simulationCount, count($allQuestionIds));
             $orderedIds = collect($allQuestionIds)->shuffle()->take($settings['simulation_count'])->values()->all();

@@ -54,23 +54,38 @@
                             <div class="list-group-item">
                                 <div class="form--switch base justify-content-start flex-nowrap">
                                     <input class="form-check-input" type="checkbox" id="allowRandomizeOptions" name="allow_randomize_options" value="1" @checked(old('allow_randomize_options', $settings['allow_randomize_options']))>
-                                    <label class="form-check-label" for="allowRandomizeOptions">@lang('Allow randomize answer options')</label>
+                                    <label class="form-check-label" for="allowRandomizeOptions">@lang('Allow user to change: randomize answer options')</label>
                                 </div>
                                 <p class="text-muted small mb-0 mt-2">@lang('Users can choose whether answer options are shuffled for a simulation attempt.')</p>
+                                <div class="form--switch base justify-content-start flex-nowrap mt-3">
+                                    <input class="form-check-input" type="checkbox" id="defaultRandomizeOptions" name="default_randomize_options" value="1" @checked(old('default_randomize_options', $settings['default_randomize_options']))>
+                                    <label class="form-check-label" for="defaultRandomizeOptions">@lang('Randomize answer options by default')</label>
+                                </div>
+                                <p class="text-muted small mb-0 mt-2">@lang('Simulation attempts start with shuffled answer options. When users are not allowed to change it, this default is forced.')</p>
                             </div>
                             <div class="list-group-item">
                                 <div class="form--switch base justify-content-start flex-nowrap">
                                     <input class="form-check-input" type="checkbox" id="allowLiveScore" name="allow_live_score" value="1" @checked(old('allow_live_score', $settings['allow_live_score']))>
-                                    <label class="form-check-label" for="allowLiveScore">@lang('Allow live score and percentage')</label>
+                                    <label class="form-check-label" for="allowLiveScore">@lang('Allow user to change: live score and percentage')</label>
                                 </div>
                                 <p class="text-muted small mb-0 mt-2">@lang('Users can choose whether the running score is visible during simulation.')</p>
+                                <div class="form--switch base justify-content-start flex-nowrap mt-3">
+                                    <input class="form-check-input" type="checkbox" id="defaultLiveScore" name="default_live_score" value="1" @checked(old('default_live_score', $settings['default_live_score']))>
+                                    <label class="form-check-label" for="defaultLiveScore">@lang('Show live score by default')</label>
+                                </div>
+                                <p class="text-muted small mb-0 mt-2">@lang('Simulation attempts start with the running score visible. When users are not allowed to change it, this default is forced.')</p>
                             </div>
                             <div class="list-group-item">
                                 <div class="form--switch base justify-content-start flex-nowrap">
                                     <input class="form-check-input" type="checkbox" id="allowShowAnswer" name="allow_show_answer" value="1" @checked(old('allow_show_answer', $settings['allow_show_answer']))>
-                                    <label class="form-check-label" for="allowShowAnswer">@lang('Allow Show Answer button')</label>
+                                    <label class="form-check-label" for="allowShowAnswer">@lang('Allow user to change: show answer button')</label>
                                 </div>
                                 <p class="text-muted small mb-0 mt-2">@lang('Users can reveal answers only when this option is enabled and their plan includes explanations.')</p>
+                                <div class="form--switch base justify-content-start flex-nowrap mt-3">
+                                    <input class="form-check-input" type="checkbox" id="defaultShowAnswer" name="default_show_answer" value="1" @checked(old('default_show_answer', $settings['default_show_answer']))>
+                                    <label class="form-check-label" for="defaultShowAnswer">@lang('Include Show Answer button by default')</label>
+                                </div>
+                                <p class="text-muted small mb-0 mt-2">@lang('Simulation attempts start with the Show Answer button included. When users are not allowed to change it, this default is forced.')</p>
                             </div>
                         </div>
                     </div>
@@ -100,13 +115,13 @@
                             <span>@lang('Random order')</span><strong>{{ $settings['force_random_questions'] ? __('Forced') : __('User choice') }}</strong>
                         </li>
                         <li class="list-group-item px-0 d-flex justify-content-between gap-3">
-                            <span>@lang('Random options')</span><strong>{{ $settings['allow_randomize_options'] ? __('Available') : __('Disabled') }}</strong>
+                            <span>@lang('Random options')</span><strong>{{ $settings['default_randomize_options'] ? __('Default on') : __('Default off') }} · {{ $settings['allow_randomize_options'] ? __('User choice') : __('Locked') }}</strong>
                         </li>
                         <li class="list-group-item px-0 d-flex justify-content-between gap-3">
-                            <span>@lang('Live score')</span><strong>{{ $settings['allow_live_score'] ? __('Available') : __('Disabled') }}</strong>
+                            <span>@lang('Live score')</span><strong>{{ $settings['default_live_score'] ? __('Default on') : __('Default off') }} · {{ $settings['allow_live_score'] ? __('User choice') : __('Locked') }}</strong>
                         </li>
                         <li class="list-group-item px-0 d-flex justify-content-between gap-3">
-                            <span>@lang('Show Answer')</span><strong>{{ $settings['allow_show_answer'] ? __('Available') : __('Disabled') }}</strong>
+                            <span>@lang('Show Answer')</span><strong>{{ $settings['default_show_answer'] ? __('Default on') : __('Default off') }} · {{ $settings['allow_show_answer'] ? __('User choice') : __('Locked') }}</strong>
                         </li>
                     </ul>
                     <div class="alert alert--info mt-4 mb-0">

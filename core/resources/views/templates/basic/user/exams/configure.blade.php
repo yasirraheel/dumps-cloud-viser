@@ -96,9 +96,9 @@
                                 <div class="mb-3">
                                     <h6 class="text--base mb-2">@lang('Answer and score display')</h6>
                                     <div class="row g-3">
-                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="randomize_options" value="1" id="randomizeOptions" @checked($examSettings['mode'] === 'simulation' && !$simulationSettings['allow_randomize_options'] ? true : $examSettings['randomize_options'])><label class="form-check-label" for="randomizeOptions">@lang('Randomize answer options')</label></div></div>
-                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="show_score_live" value="1" id="showLiveScore" @checked($examSettings['mode'] === 'simulation' && !$simulationSettings['allow_live_score'] ? false : $examSettings['show_score_live'])><label class="form-check-label" for="showLiveScore">@lang('Show live score and percentage')</label></div></div>
-                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="include_show_answer" value="1" id="includeShowAnswer" @checked($examSettings['mode'] === 'simulation' && !$simulationSettings['allow_show_answer'] ? false : $examSettings['include_show_answer'])><label class="form-check-label" for="includeShowAnswer">@lang('Include Show Answer button')</label></div></div>
+                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="randomize_options" value="1" id="randomizeOptions" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_randomize_options'] : $examSettings['randomize_options'])><label class="form-check-label" for="randomizeOptions">@lang('Randomize answer options')</label></div></div>
+                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="show_score_live" value="1" id="showLiveScore" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_live_score'] : $examSettings['show_score_live'])><label class="form-check-label" for="showLiveScore">@lang('Show live score and percentage')</label></div></div>
+                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="include_show_answer" value="1" id="includeShowAnswer" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_show_answer'] : $examSettings['include_show_answer'])><label class="form-check-label" for="includeShowAnswer">@lang('Include Show Answer button')</label></div></div>
                                     </div>
                                 </div>
                             </div>
@@ -166,9 +166,9 @@
                     timerLabel.textContent = timerLabels[simulationSettings.timer] || timerLabel.textContent;
                     randomizeQuestions.checked = simulationSettings.force_random_questions ? true : randomizeQuestions.checked;
                     questionOrder.value = simulationSettings.force_random_questions ? 'random' : (randomizeQuestions.checked ? 'random' : 'original');
-                    randomizeOptions.checked = simulationSettings.allow_randomize_options ? randomizeOptions.checked : true;
-                    showLiveScore.checked = simulationSettings.allow_live_score ? showLiveScore.checked : false;
-                    includeShowAnswer.checked = simulationSettings.allow_show_answer ? includeShowAnswer.checked : false;
+                    randomizeOptions.checked = simulationSettings.default_randomize_options;
+                    showLiveScore.checked = simulationSettings.default_live_score;
+                    includeShowAnswer.checked = simulationSettings.default_show_answer;
                     randomizeQuestions.disabled = simulationSettings.force_random_questions;
                     randomizeOptions.disabled = !simulationSettings.allow_randomize_options;
                     showLiveScore.disabled = !simulationSettings.allow_live_score;

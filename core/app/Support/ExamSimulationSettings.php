@@ -23,6 +23,9 @@ class ExamSimulationSettings
             'allow_randomize_options' => false,
             'allow_live_score' => true,
             'allow_show_answer' => false,
+            'default_randomize_options' => true,
+            'default_live_score' => false,
+            'default_show_answer' => false,
         ];
     }
 
@@ -43,6 +46,9 @@ class ExamSimulationSettings
         $normalized['allow_randomize_options'] = (bool) $normalized['allow_randomize_options'];
         $normalized['allow_live_score'] = (bool) $normalized['allow_live_score'];
         $normalized['allow_show_answer'] = (bool) $normalized['allow_show_answer'];
+        $normalized['default_randomize_options'] = (bool) $normalized['default_randomize_options'];
+        $normalized['default_live_score'] = (bool) $normalized['default_live_score'];
+        $normalized['default_show_answer'] = (bool) $normalized['default_show_answer'];
 
         return $normalized;
     }

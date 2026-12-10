@@ -305,18 +305,18 @@ class ExamController extends Controller {
                 : max(1, (int) round(count($allQuestionIds) * ($simulationPercent / 100)));
 
             $settings['question_order'] = $simulationSettings['force_random_questions'] ? 'random' : $validated['question_order'];
-            // Simulation always randomizes answer options. When the admin
-            // does not let the user change it, the forced default is ON.
+            // When the admin does not let the user change an option, the
+            // admin default is forced. Randomize options defaults to ON.
             $settings['randomize_options'] = $simulationSettings['allow_randomize_options']
                 ? $request->boolean('randomize_options')
-                : true;
+                : $simulationSettings['default_randomize_options'];
             $settings['timer'] = $simulationSettings['timer'];
             $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
                 ? $request->boolean('include_show_answer')
-                : false;
+                : $simulationSettings['default_show_answer'];
             $settings['show_score_live'] = $simulationSettings['allow_live_score']
                 ? $request->boolean('show_score_live')
-                : false;
+                : $simulationSettings['default_live_score'];
             $settings['simulation_percent'] = $simulationPercent;
             $settings['simulation_count'] = min($simulationCount, count($allQuestionIds));
             $orderedIds = collect($allQuestionIds)->shuffle()->take($settings['simulation_count'])->values()->all();
@@ -491,18 +491,18 @@ class ExamController extends Controller {
         if ($settings['mode'] === 'simulation') {
             $simulationSettings = ExamSimulationSettings::current();
             $settings['question_order'] = $simulationSettings['force_random_questions'] ? 'random' : $validated['question_order'];
-            // Simulation always randomizes answer options. When the admin
-            // does not let the user change it, the forced default is ON.
+            // When the admin does not let the user change an option, the
+            // admin default is forced. Randomize options defaults to ON.
             $settings['randomize_options'] = $simulationSettings['allow_randomize_options']
                 ? $request->boolean('randomize_options')
-                : true;
+                : $simulationSettings['default_randomize_options'];
             $settings['timer'] = $simulationSettings['timer'];
             $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
                 ? $request->boolean('include_show_answer')
-                : false;
+                : $simulationSettings['default_show_answer'];
             $settings['show_score_live'] = $simulationSettings['allow_live_score']
                 ? $request->boolean('show_score_live')
-                : false;
+                : $simulationSettings['default_live_score'];
         }
 
         if ($settings['question_order'] === 'random') {
