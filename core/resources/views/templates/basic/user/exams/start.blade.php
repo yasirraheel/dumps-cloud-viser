@@ -68,7 +68,7 @@
                             @include('Template::user.exams.partials.question', ['question' => $question, 'questionIndex' => $sessionIndex, 'savedAnswer' => $savedAnswer, 'savedDragData' => $savedDragData, 'revealed' => in_array($sessionIndex, $sessionRevealed), 'dragFeedback' => $dragFeedback, 'verifyUrl' => route('user.exam.question.verify', $attendExam->id, false), 'unverifyUrl' => route('user.exam.question.unverify', $attendExam->id, false)])
                         </div>
 
-                        <div class="exam-flow-footer"><button type="button" class="btn btn--dark {{ ($preventBack ?? false) ? 'd-none' : '' }}" id="previousQuestion" @if ($preventBack ?? false) hidden @endif><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm exam-source-toggle exam-source-icon-btn d-none" id="footerSourceAction" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button>@endif<div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm btn-outline--success d-none" id="footerVerifyAction"><i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Mark as Verified')</span></button>@endif</div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
+                        <div class="exam-flow-footer"><button type="button" class="btn btn--dark {{ ($preventBack ?? false) ? 'd-none' : '' }}" id="previousQuestion" @if ($preventBack ?? false) hidden style="display:none !important" @endif><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm exam-source-toggle exam-source-icon-btn d-none" id="footerSourceAction" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button>@endif<div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm btn-outline--success d-none" id="footerVerifyAction"><i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Mark as Verified')</span></button>@endif</div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
                     </main>
                     <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }} {{ in_array($key, $sessionVerified ?? [], true) ? 'is-verified' : '' }}" data-go-to="{{ $key }}">{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div>@unless ($isSimulation ?? false)<div class="exam-nav-legend"><span class="legend-item"><span class="legend-chip">1</span> @lang('Not attempted')</span><span class="legend-item"><span class="legend-chip is-answered">1</span> @lang('Answered')</span><span class="legend-item"><span class="legend-chip is-review">1</span> @lang('Review')</span><span class="legend-item"><span class="legend-chip is-incorrect">1</span> @lang('Incorrect')</span><span class="legend-item"><span class="legend-chip"><span class="legend-badge"></span>1</span> @lang('Verified')</span><span class="legend-item"><span class="legend-chip"><i class="las la-lock" aria-hidden="true"></i></span> @lang('Locked')</span></div>@endunless</div></aside>
                 </div>
@@ -203,14 +203,17 @@
         /* Simulation board is deliberately neutral: answered bubbles use a
            plain filled style so nothing reveals correct or incorrect. */
         .is-simulation .question-nav-item.is-answered {
-            background: hsl(var(--base) / 0.18);
-            border-color: hsl(var(--base));
-            color: hsl(var(--base));
+            background: hsl(220 18% 62% / 0.22);
+            border-color: hsl(220 18% 62%);
+            color: hsl(220 25% 82%);
         }
         .is-simulation .question-nav-item.is-incorrect {
-            background: hsl(var(--base) / 0.18);
-            border-color: hsl(var(--base));
-            color: hsl(var(--base));
+            background: hsl(220 18% 62% / 0.22);
+            border-color: hsl(220 18% 62%);
+            color: hsl(220 25% 82%);
+        }
+        .is-prevent-back #previousQuestion {
+            display: none !important;
         }
         .exam-nav-legend {
             display: grid;
