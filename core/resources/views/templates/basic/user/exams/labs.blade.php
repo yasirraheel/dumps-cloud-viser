@@ -241,10 +241,11 @@
                             @endforeach
                         </div>
                         <div class="exam-nav-legend">
-                            <span class="legend-dot answered"></span> @lang('Viewed')
-                            <span class="legend-dot review"></span> @lang('Review')
-                            <span class="legend-dot verified"></span> @lang('Verified')
-                            <span class="legend-lock"><i class="las la-lock" aria-hidden="true"></i> @lang('Locked')</span>
+                            <span class="legend-item"><span class="legend-chip">1</span> @lang('Not viewed')</span>
+                            <span class="legend-item"><span class="legend-chip is-answered">1</span> @lang('Viewed')</span>
+                            <span class="legend-item"><span class="legend-chip is-review">1</span> @lang('Review')</span>
+                            <span class="legend-item"><span class="legend-chip"><span class="legend-badge"></span>1</span> @lang('Verified')</span>
+                            <span class="legend-item"><span class="legend-chip"><i class="las la-lock" aria-hidden="true"></i></span> @lang('Locked')</span>
                         </div>
                         @if ($allowedLabCount < $totalLabs)
                             <div class="mt-3">
@@ -509,19 +510,90 @@
         .question-nav-item.is-verified {
             position: relative;
         }
+        .question-nav-item.is-verified::before {
+            content: '';
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: hsl(199 89% 48%);
+            border: 2px solid hsl(var(--section-bg));
+            z-index: 2;
+        }
         .question-nav-item.is-verified::after {
             content: '';
             position: absolute;
-            top: 3px;
-            right: 3px;
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: hsl(142 70% 55%);
+            top: -2.5px;
+            right: -3.5px;
+            width: 4px;
+            height: 8px;
+            border-right: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            transform: rotate(45deg);
+            z-index: 3;
         }
-        .legend-dot.verified {
-            background: hsl(142 70% 55%);
-            margin-left: 8px;
+        .exam-nav-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px 12px;
+            align-items: center;
+        }
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .legend-chip {
+            position: relative;
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            background: hsl(var(--body-bg));
+            border: 1px solid hsl(var(--border-color));
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.62rem;
+            color: hsl(var(--text-color) / 0.55);
+        }
+        .legend-chip.is-answered {
+            background: hsl(var(--success) / 0.15);
+            border-color: hsl(var(--success));
+            color: hsl(var(--success));
+        }
+        .legend-chip.is-review {
+            background: hsl(var(--warning) / 0.15);
+            border-color: hsl(var(--warning));
+            color: hsl(var(--warning));
+        }
+        .legend-chip.is-incorrect {
+            background: hsl(var(--danger) / 0.15);
+            border-color: hsl(var(--danger));
+            color: hsl(var(--danger));
+        }
+        .legend-chip .legend-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: hsl(199 89% 48%);
+            border: 2px solid hsl(var(--section-bg));
+        }
+        .legend-chip .legend-badge::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 3px;
+            height: 6px;
+            border-right: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            transform: translate(-50%, -58%) rotate(45deg);
         }
         .lab-split-grid {
             display: grid;
