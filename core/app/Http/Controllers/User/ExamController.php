@@ -1550,14 +1550,32 @@ class ExamController extends Controller {
                 $sourceQuestions
             );
             $answers = $answersByAttempt->get($examLog->id, collect());
-            $scoreData = $this->scoreStoredAttempt(
-                $questions,
-                $answers,
-                array_map('intval', (array) ($examLog->committed_questions ?? [])),
-                (float) ($examLog->exam?->pass_percentage ?? 0)
-            );
+            $isCompletedAttempt = (int) $examLog->status === Status::EXAM_COMPLETED;
+            $scoreData = $isCompletedAttempt
+                ? $this->scoreStoredAttempt(
+                    $questions,
+                    $answers,
+                    array_map('intval', (array) ($examLog->committed_questions ?? [])),
+                    (float) ($examLog->exam?->pass_percentage ?? 0)
+                )
+                : $this->scoreLiveAttempt(
+                    $questions,
+                    $answers,
+                    $examLog,
+                    (float) ($examLog->exam?->pass_percentage ?? 0)
+                );
             $examLog->setAttribute('score_percentage', $scoreData['percentage']);
             $examLog->setAttribute('passed', $scoreData['passed']);
+            $examLog->setAttribute('progress_answered', (int) ($scoreData['answered'] ?? 0));
+            $examLog->setAttribute('progress_correct', (int) ($scoreData['correct'] ?? 0));
+            $examLog->setAttribute('progress_total', (int) ($scoreData['total_questions'] ?? 0));
+            $examLog->setAttribute('is_labs_progress', false);
+            if (!$isCompletedAttempt && ($examLog->exam?->exam_type ?? null) === 'labs') {
+                $labsTotal = Lab::count();
+                $examLog->setAttribute('progress_total', $labsTotal);
+                $examLog->setAttribute('progress_answered', min($labsTotal, max(0, (int) ($examLog->current_question ?? 0))));
+                $examLog->setAttribute('is_labs_progress', true);
+            }
             $examLog->setAttribute('history_start_time', $examLog->start_time ?? $examLog->created_at);
             $examLog->setAttribute(
                 'history_end_time',
@@ -2117,6 +2135,39 @@ class ExamController extends Controller {
         return ExamScoreCalculator::evaluate($questions, $answers, $answerData, $committedQuestionIndices, $passingThreshold);
     }
 
+
+    private function scoreLiveAttempt(Collection $questions, Collection $answerRows, AttendExam $attempt, float $passingThreshold): array
+    {
+        $answers = [];
+        $answerData = [];
+
+        foreach ($answerRows->groupBy('question_id') as $questionId => $rows) {
+            $selectedOptionIds = $rows->pluck('option_id')->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0)->values()->all();
+            if ($selectedOptionIds) {
+                $answers[(string) $questionId] = count($selectedOptionIds) === 1 ? $selectedOptionIds[0] : $selectedOptionIds;
+            }
+
+            $question = $questions->firstWhere('id', (int) $questionId);
+            if ($question?->question_type === 'drag_drop') {
+                $answerData[(string) $questionId] = ExamScoreCalculator::decodeAnswerData($rows->first()?->answer_data);
+            }
+        }
+
+        foreach ((array) ($attempt->session_answers ?? []) as $questionId => $answer) {
+            $answers[(string) $questionId] = $answer;
+        }
+        foreach ((array) ($attempt->session_answer_data ?? []) as $questionId => $data) {
+            $answerData[(string) $questionId] = $data;
+        }
+
+        return ExamScoreCalculator::evaluate(
+            $questions,
+            $answers,
+            $answerData,
+            array_map('intval', (array) ($attempt->committed_questions ?? [])),
+            $passingThreshold
+        );
+    }
     private function persistCalculatedResult(AttendExam $attendExam, Collection $answerRows, array $scoreData): void
     {
         foreach ($answerRows as $answerRow) {

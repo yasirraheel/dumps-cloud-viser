@@ -119,8 +119,13 @@
 
                                 <td>
                                     <span>
-                                        {{ getAmount((int) $examLog->status === Status::EXAM_COMPLETED ? $examLog->score_percentage : $examLog->pass_percentage) }}%
+                                        {{ getAmount($examLog->score_percentage) }}%
                                     </span>
+                                    @if ((int) $examLog->status !== Status::EXAM_COMPLETED && empty($examLog->is_labs_progress) && (int) ($examLog->progress_total ?? 0) > 0)
+                                        <div class="exam-history-progress-note" style="font-size: 12px; margin-top: 4px; opacity: 0.85;">
+                                            @lang('Correct'): {{ $examLog->progress_correct }}/{{ $examLog->progress_total }}
+                                        </div>
+                                    @endif
                                 </td>
 
                                 <td>
@@ -130,6 +135,16 @@
                                         </span>
                                     @else
                                         @php echo $examLog->statusBadge @endphp
+                                        @if ((int) ($examLog->progress_total ?? 0) > 0)
+                                            <div class="exam-history-progress-note" style="font-size: 12px; margin-top: 4px; opacity: 0.85;">
+                                                @if (!empty($examLog->is_labs_progress))
+                                                    @lang('At Lab') {{ (int) $examLog->progress_answered + 1 }}/{{ $examLog->progress_total }}
+                                                @else
+                                                    @lang('Attempted') {{ $examLog->progress_answered }}/{{ $examLog->progress_total }} ·
+                                                    <span class="{{ $examLog->passed ? 'text--success' : 'text--danger' }}">{{ __($examLog->passed ? 'Passing so far' : 'Failing so far') }}</span>
+                                                @endif
+                                            </div>
+                                        @endif
                                     @endif
                                 </td>
 
