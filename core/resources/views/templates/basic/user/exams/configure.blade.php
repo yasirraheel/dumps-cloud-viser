@@ -88,7 +88,7 @@
                                     <h6 class="text--base mb-2">@lang('Question order')</h6>
                                     <input type="hidden" name="question_order" id="questionOrder" value="{{ $examSettings['question_order'] }}">
                                     <div class="form--switch base justify-content-start flex-nowrap">
-                                        <input class="form-check-input" type="checkbox" id="randomizeQuestions" @checked($examSettings['question_order'] === 'random')>
+                                        <input class="form-check-input" type="checkbox" id="randomizeQuestions" @checked($examSettings['question_order'] === 'random' || ($examSettings['mode'] === 'simulation' && $simulationSettings['force_random_questions']))>
                                         <label class="form-check-label" for="randomizeQuestions">@lang('Randomize question order')</label>
                                     </div>
                                 </div>
@@ -96,9 +96,9 @@
                                 <div class="mb-3">
                                     <h6 class="text--base mb-2">@lang('Answer and score display')</h6>
                                     <div class="row g-3">
-                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="randomize_options" value="1" id="randomizeOptions" @checked($examSettings['randomize_options'])><label class="form-check-label" for="randomizeOptions">@lang('Randomize answer options')</label></div></div>
-                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="show_score_live" value="1" id="showLiveScore" @checked($examSettings['show_score_live'])><label class="form-check-label" for="showLiveScore">@lang('Show live score and percentage')</label></div></div>
-                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="include_show_answer" value="1" id="includeShowAnswer" @checked($examSettings['include_show_answer'])><label class="form-check-label" for="includeShowAnswer">@lang('Include Show Answer button')</label></div></div>
+                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="randomize_options" value="1" id="randomizeOptions" @checked($examSettings['mode'] === 'simulation' && !$simulationSettings['allow_randomize_options'] ? true : $examSettings['randomize_options'])><label class="form-check-label" for="randomizeOptions">@lang('Randomize answer options')</label></div></div>
+                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="show_score_live" value="1" id="showLiveScore" @checked($examSettings['mode'] === 'simulation' && !$simulationSettings['allow_live_score'] ? false : $examSettings['show_score_live'])><label class="form-check-label" for="showLiveScore">@lang('Show live score and percentage')</label></div></div>
+                                        <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="include_show_answer" value="1" id="includeShowAnswer" @checked($examSettings['mode'] === 'simulation' && !$simulationSettings['allow_show_answer'] ? false : $examSettings['include_show_answer'])><label class="form-check-label" for="includeShowAnswer">@lang('Include Show Answer button')</label></div></div>
                                     </div>
                                 </div>
                             </div>
@@ -166,7 +166,7 @@
                     timerLabel.textContent = timerLabels[simulationSettings.timer] || timerLabel.textContent;
                     randomizeQuestions.checked = simulationSettings.force_random_questions ? true : randomizeQuestions.checked;
                     questionOrder.value = simulationSettings.force_random_questions ? 'random' : (randomizeQuestions.checked ? 'random' : 'original');
-                    randomizeOptions.checked = simulationSettings.allow_randomize_options ? randomizeOptions.checked : false;
+                    randomizeOptions.checked = simulationSettings.allow_randomize_options ? randomizeOptions.checked : true;
                     showLiveScore.checked = simulationSettings.allow_live_score ? showLiveScore.checked : false;
                     includeShowAnswer.checked = simulationSettings.allow_show_answer ? includeShowAnswer.checked : false;
                     randomizeQuestions.disabled = simulationSettings.force_random_questions;
