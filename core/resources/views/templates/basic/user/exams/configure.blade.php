@@ -93,6 +93,12 @@
                                     </div>
                                 </div>
 
+                                <div class="mb-3" id="preventBackRow" @if ($examSettings['mode'] !== 'simulation') hidden @endif>
+                                    <div class="form--switch base justify-content-start flex-nowrap">
+                                        <input class="form-check-input" type="checkbox" id="preventBackToggle" @checked($simulationSettings['prevent_back']) disabled>
+                                        <label class="form-check-label" for="preventBackToggle">@lang('Cannot go back to previous questions')</label>
+                                    </div>
+                                </div>
                                 <div class="mb-3">
                                     <h6 class="text--base mb-2">@lang('Answer and score display')</h6>
                                     <div class="row g-3">
@@ -152,6 +158,8 @@
                     button.setAttribute('aria-pressed', active ? 'true' : 'false');
                 });
                 simulationNote.hidden = !simulation;
+                const preventBackRow = document.getElementById('preventBackRow');
+                if (preventBackRow) preventBackRow.hidden = !simulation;
                 if (timerTrigger) {
                     timerTrigger.disabled = simulation;
                     if (simulation && timerMenu) {

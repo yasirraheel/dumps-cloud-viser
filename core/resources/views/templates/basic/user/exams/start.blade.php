@@ -25,7 +25,7 @@
         $securityWatermarkDensity = (int) ($securityWatermarkSettings['density'] ?? 4);
         $securityWatermarkOpacity = ((int) ($securityWatermarkSettings['opacity'] ?? 20)) / 100;
     @endphp
-    <section class="exam-section exam-take-page exam-flow my-60">
+    <section class="exam-section exam-take-page exam-flow my-60 {{ ($isSimulation ?? false) ? 'is-simulation' : '' }} {{ ($preventBack ?? false) ? 'is-prevent-back' : '' }}">
         <div class="container">
             <form action="{{ route('user.exam.submit', $attendExam->id) }}" method="POST" id="examForm">
                 @csrf
@@ -68,9 +68,9 @@
                             @include('Template::user.exams.partials.question', ['question' => $question, 'questionIndex' => $sessionIndex, 'savedAnswer' => $savedAnswer, 'savedDragData' => $savedDragData, 'revealed' => in_array($sessionIndex, $sessionRevealed), 'dragFeedback' => $dragFeedback, 'verifyUrl' => route('user.exam.question.verify', $attendExam->id, false), 'unverifyUrl' => route('user.exam.question.unverify', $attendExam->id, false)])
                         </div>
 
-                        <div class="exam-flow-footer"><button type="button" class="btn btn--dark" id="previousQuestion"><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm exam-source-toggle exam-source-icon-btn d-none" id="footerSourceAction" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button>@endif<div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm btn-outline--success d-none" id="footerVerifyAction"><i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Mark as Verified')</span></button>@endif</div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
+                        <div class="exam-flow-footer"><button type="button" class="btn btn--dark {{ ($preventBack ?? false) ? 'd-none' : '' }}" id="previousQuestion" @if ($preventBack ?? false) hidden @endif><i class="las la-arrow-left" aria-hidden="true"></i><span>@lang('Previous')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm exam-source-toggle exam-source-icon-btn d-none" id="footerSourceAction" title="@lang('Original Source')" aria-label="@lang('Original Source')"><i class="las la-file-image" aria-hidden="true"></i></button>@endif<div class="exam-flow-center-actions">@if ($showAnswers)<button type="button" class="btn btn--sm btn-outline--info" id="showAnswer"><i class="las la-lightbulb" aria-hidden="true"></i><span>@lang('Show Answer')</span></button>@endif<button type="button" class="btn btn--sm btn-outline--warning" id="markReview"><i class="las la-flag"></i><span>@lang('Mark for Review')</span></button>@if ($canViewOriginalSource)<button type="button" class="btn btn--sm btn-outline--success d-none" id="footerVerifyAction"><i class="las la-check-circle" aria-hidden="true"></i><span>@lang('Mark as Verified')</span></button>@endif</div><div class="exam-flow-navigation"><button type="button" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? 'd-none' : '' }}" id="nextQuestion" @if ($sessionIndex >= $questionCount - 1) hidden @endif>@lang('Next')</button><button type="submit" class="btn btn--base {{ $sessionIndex >= $questionCount - 1 ? '' : 'd-none' }}" id="submitExam" @if ($sessionIndex < $questionCount - 1) hidden @endif>@lang('Submit Exam')</button></div></div>
                     </main>
-                    <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }} {{ in_array($key, $sessionVerified ?? [], true) ? 'is-verified' : '' }}" data-go-to="{{ $key }}">{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div><div class="exam-nav-legend"><span class="legend-item"><span class="legend-chip">1</span> @lang('Not attempted')</span><span class="legend-item"><span class="legend-chip is-answered">1</span> @lang('Answered')</span><span class="legend-item"><span class="legend-chip is-review">1</span> @lang('Review')</span><span class="legend-item"><span class="legend-chip is-incorrect">1</span> @lang('Incorrect')</span><span class="legend-item"><span class="legend-chip"><span class="legend-badge"></span>1</span> @lang('Verified')</span><span class="legend-item"><span class="legend-chip"><i class="las la-lock" aria-hidden="true"></i></span> @lang('Locked')</span></div></div></aside>
+                    <aside class="exam-flow-sidebar" id="examQuestionSidebar"><div class="exam-question-nav"><div class="exam-question-nav-title">@lang('Questions')</div><div class="exam-question-nav-grid">@for ($key = 0; $key < $availableQuestionCount; $key++)@if ($key < $questionCount)<button type="button" class="question-nav-item {{ $key === $sessionIndex ? 'is-current' : '' }} {{ in_array($key, $sessionIncorrect, true) ? 'is-incorrect' : '' }} {{ in_array($key, $sessionVerified ?? [], true) ? 'is-verified' : '' }}" data-go-to="{{ $key }}">{{ $key + 1 }}</button>@else<button type="button" class="question-nav-item is-locked" disabled aria-label="@lang('Question :number is locked', ['number' => $key + 1])"><i class="las la-lock" aria-hidden="true"></i><span>{{ $key + 1 }}</span></button>@endif @endfor</div>@unless ($isSimulation ?? false)<div class="exam-nav-legend"><span class="legend-item"><span class="legend-chip">1</span> @lang('Not attempted')</span><span class="legend-item"><span class="legend-chip is-answered">1</span> @lang('Answered')</span><span class="legend-item"><span class="legend-chip is-review">1</span> @lang('Review')</span><span class="legend-item"><span class="legend-chip is-incorrect">1</span> @lang('Incorrect')</span><span class="legend-item"><span class="legend-chip"><span class="legend-badge"></span>1</span> @lang('Verified')</span><span class="legend-item"><span class="legend-chip"><i class="las la-lock" aria-hidden="true"></i></span> @lang('Locked')</span></div>@endunless</div></aside>
                 </div>
                 <div class="exam-mobile-toolbar" id="examMobileToolbar">
                     <div class="exam-mobile-toolbar-top">
@@ -199,6 +199,18 @@
             border: 2px solid hsl(var(--section-bg));
             box-shadow: 0 1px 4px hsl(0 0% 0% / 0.45);
             z-index: 2;
+        }
+        /* Simulation board is deliberately neutral: answered bubbles use a
+           plain filled style so nothing reveals correct or incorrect. */
+        .is-simulation .question-nav-item.is-answered {
+            background: hsl(var(--base) / 0.18);
+            border-color: hsl(var(--base));
+            color: hsl(var(--base));
+        }
+        .is-simulation .question-nav-item.is-incorrect {
+            background: hsl(var(--base) / 0.18);
+            border-color: hsl(var(--base));
+            color: hsl(var(--base));
         }
         .exam-nav-legend {
             display: grid;
@@ -600,6 +612,8 @@
                 // The enabled navigation items are the authoritative flow. Locked
                 // questions must never affect the last-question decision.
                 const totalQuestions=nav.length||Number(@json($questionCount));
+                const isSimulation=Boolean(@json($isSimulation ?? false));
+                const preventBack=Boolean(@json($preventBack ?? false));
                 const questionUrl='{{ route('user.exam.question', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const answerUrl='{{ route('user.exam.answer.reveal', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
                 const checkUrl='{{ route('user.exam.answer.check', ['id' => $attendExam->id, 'index' => '__INDEX__'], false) }}';
@@ -616,7 +630,7 @@
                 let revealed=new Set((@json($sessionRevealed)||[]).map(Number));
                 let attemptedIndexes=new Set((@json($sessionAttempted)||[]).map(Number));
                 let committed=new Set((@json($sessionCommitted)||[]).map(Number));
-                let incorrectIndexes=new Set((@json($sessionIncorrect)||[]).map(Number));
+                let incorrectIndexes=new Set(isSimulation?[]:(@json($sessionIncorrect)||[]).map(Number));
                 const recheckable=new Set((@json($sessionIncorrect)||[]).map(Number));
                 const recheckSeq=new Map();
                 let answeredIndexes=new Set((@json($answeredIndexes)||[]).map(Number));
@@ -859,7 +873,7 @@
                     window.scrollTo({top:targetTop,behavior:'smooth'});
                 }
                 function refresh(keepView=false){
-                    nav.forEach((button,index)=>{const incorrect=incorrectIndexes.has(index);button.classList.toggle('is-current',index===current);button.classList.toggle('is-answered',answeredIndexes.has(index)&&!incorrect&&(index!==current||committed.has(index)||revealed.has(index)));button.classList.toggle('is-review',reviewed.has(index));button.classList.toggle('is-incorrect',incorrect&&(index!==current||committed.has(index)||revealed.has(index)));button.disabled=loading});
+                    nav.forEach((button,index)=>{const incorrect=incorrectIndexes.has(index);button.classList.toggle('is-current',index===current);button.classList.toggle('is-answered',answeredIndexes.has(index)&&!incorrect&&(index!==current||committed.has(index)||revealed.has(index)));button.classList.toggle('is-review',reviewed.has(index));button.classList.toggle('is-incorrect',!isSimulation&&incorrect&&(index!==current||committed.has(index)||revealed.has(index)));button.disabled=loading||preventBack});
                     const isLastQuestion=totalQuestions<=1||current>=totalQuestions-1;
                     const showNext=!isLastQuestion;
                     prev.disabled=loading||current===0;next.disabled=loading||!showNext;const readyForNext=requiredActionComplete();next.textContent=readyForNext?'@lang('Next')':'@lang('Skip')';next.setAttribute('aria-label',readyForNext?'@lang('Next')':'@lang('Skip')');next.setAttribute('aria-hidden',String(!showNext));next.classList.toggle('btn--dark',!readyForNext);next.classList.toggle('btn--base',readyForNext);next.classList.toggle('d-none',!showNext);next.hidden=!showNext;next.style.setProperty('display',showNext?'':'none','important');submit.classList.toggle('d-none',showNext);submit.hidden=showNext;submit.setAttribute('aria-hidden',String(showNext));submit.disabled=loading;submit.style.setProperty('display',showNext?'none':'','important');
@@ -939,6 +953,7 @@
                     finally{if(ownsLoading){loading=false;refresh();hideActionLoader()}}
                 }
                 async function recheckIndex(index,payload,isDrag){
+                    if(isSimulation)return;
                     if(revealed.has(index)||committed.has(index))return;
                     if(!incorrectIndexes.has(index)&&!recheckable.has(index))return;
                     if(isDrag)return;
@@ -1048,7 +1063,7 @@
                                     : '<span class="drag-action-icon" aria-hidden="true">✓</span><span>@lang('Confirm Drag & Drop Matches') (<span class="drag-confirm-count">'+count+'/'+targets.length+'</span>)</span>';
                         }
                         if(feedbackBox){
-                            feedbackBox.hidden=!feedback;
+                            feedbackBox.hidden=!feedback||isSimulation;
                             feedbackBox.className='drag-answer-feedback'+(feedback?(feedback.is_correct?' is-correct':' is-wrong'):'');
                             feedbackBox.textContent=feedback
                                 ? (feedback.is_correct?'✓ @lang('Correct')':'✕ @lang('Incorrect. Correct matches are shown below.')')
@@ -1576,6 +1591,7 @@
                 }
                 async function loadQuestion(index,actionTitle='@lang('Loading question')'){
                     if(loading||index<0||index>=totalQuestions)return;
+                    if(preventBack&&index<current)return;
                     if(!navigator.onLine){
                         setOfflineState(true,'@lang('No internet connection. Please reconnect before moving to the next question.')');
                         notify('error','@lang('No internet connection. Please reconnect and try again.')');

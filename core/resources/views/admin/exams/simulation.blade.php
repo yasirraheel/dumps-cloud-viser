@@ -87,6 +87,13 @@
                                 </div>
                                 <p class="text-muted small mb-0 mt-2">@lang('Simulation attempts start with the Show Answer button included. When users are not allowed to change it, this default is forced.')</p>
                             </div>
+                            <div class="list-group-item">
+                                <div class="form--switch base justify-content-start flex-nowrap">
+                                    <input class="form-check-input" type="checkbox" id="preventBack" name="prevent_back" value="1" @checked(old('prevent_back', $settings['prevent_back']))>
+                                    <label class="form-check-label" for="preventBack">@lang('Prevent going back to previous questions')</label>
+                                </div>
+                                <p class="text-muted small mb-0 mt-2">@lang('In simulation, once a user moves to the next question they cannot return to previous questions. The Previous button is hidden and board bubbles are display only.')</p>
+                            </div>
                         </div>
                     </div>
                     <div class="card-footer">
@@ -119,6 +126,9 @@
                         </li>
                         <li class="list-group-item px-0 d-flex justify-content-between gap-3">
                             <span>@lang('Live score')</span><strong>{{ $settings['default_live_score'] ? __('Default on') : __('Default off') }} · {{ $settings['allow_live_score'] ? __('User choice') : __('Locked') }}</strong>
+                        </li>
+                        <li class="list-group-item px-0 d-flex justify-content-between gap-3">
+                            <span>@lang('Going back')</span><strong>{{ $settings['prevent_back'] ? __('Not allowed') : __('Allowed') }}</strong>
                         </li>
                         <li class="list-group-item px-0 d-flex justify-content-between gap-3">
                             <span>@lang('Show Answer')</span><strong>{{ $settings['default_show_answer'] ? __('Default on') : __('Default off') }} · {{ $settings['allow_show_answer'] ? __('User choice') : __('Locked') }}</strong>

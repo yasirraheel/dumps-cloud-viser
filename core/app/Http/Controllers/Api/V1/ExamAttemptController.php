@@ -81,6 +81,7 @@ class ExamAttemptController extends Controller
                 ? $request->boolean('randomize_options')
                 : $simulationSettings['default_randomize_options'];
             $settings['timer'] = $simulationSettings['timer'];
+            $settings['prevent_back'] = $simulationSettings['prevent_back'];
             $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
                 ? $request->boolean('include_show_answer')
                 : $simulationSettings['default_show_answer'];

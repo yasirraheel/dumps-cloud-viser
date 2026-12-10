@@ -198,6 +198,7 @@
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" id="randomizeQuestions" @checked($examSettings['question_order'] === 'random' || ($examSettings['mode'] === 'simulation' && $simulationSettings['force_random_questions']))><label class="form-check-label" for="randomizeQuestions">@lang('Randomize question order')</label></div></div>
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="randomize_options" value="1" id="randomizeOptions" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_randomize_options'] : $examSettings['randomize_options'])><label class="form-check-label" for="randomizeOptions">@lang('Randomize answer options')</label></div></div>
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="show_score_live" value="1" id="showLiveScore" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_live_score'] : $examSettings['show_score_live'])><label class="form-check-label" for="showLiveScore">@lang('Show live score and percentage')</label></div></div>
+                                            <div class="col-12 col-md-6" id="preventBackRow" @if ($examSettings['mode'] !== 'simulation') hidden @endif><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" id="preventBackToggle" @checked($simulationSettings['prevent_back']) disabled><label class="form-check-label" for="preventBackToggle">@lang('Cannot go back to previous questions')</label></div></div>
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="include_show_answer" value="1" id="includeShowAnswer" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_show_answer'] : $examSettings['include_show_answer'])><label class="form-check-label" for="includeShowAnswer">@lang('Include Show Answer button')</label></div></div>
                                         </div>
                                     </div>
@@ -271,6 +272,8 @@
                     button.setAttribute('aria-pressed', active ? 'true' : 'false');
                 });
                 if (simulationNote) simulationNote.hidden = !simulation;
+                const preventBackRow = document.getElementById('preventBackRow');
+                if (preventBackRow) preventBackRow.hidden = !simulation;
 
                 if (simulation) {
                     if (simulationSettings.force_random_questions) {

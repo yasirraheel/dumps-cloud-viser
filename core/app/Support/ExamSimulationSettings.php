@@ -26,6 +26,7 @@ class ExamSimulationSettings
             'default_randomize_options' => true,
             'default_live_score' => false,
             'default_show_answer' => false,
+            'prevent_back' => true,
         ];
     }
 
@@ -49,6 +50,7 @@ class ExamSimulationSettings
         $normalized['default_randomize_options'] = (bool) $normalized['default_randomize_options'];
         $normalized['default_live_score'] = (bool) $normalized['default_live_score'];
         $normalized['default_show_answer'] = (bool) $normalized['default_show_answer'];
+        $normalized['prevent_back'] = (bool) $normalized['prevent_back'];
 
         return $normalized;
     }

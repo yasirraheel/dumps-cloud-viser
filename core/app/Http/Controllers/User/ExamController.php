@@ -126,8 +126,10 @@ class ExamController extends Controller {
         $showLiveScore = (bool) ($settings['show_score_live'] ?? true);
         $timerLabel = $this->timerLabel($settings, $questionCount, $availableQuestionCount);
         $liveScore = $this->liveScoreForAttempt($exam, $attendExam, $allQuestionIds, $flowQuestionIds, true);
+        $isSimulation = ($settings['mode'] ?? 'study') === 'simulation';
+        $preventBack = $isSimulation && (bool) ($settings['prevent_back'] ?? true);
         $sessionIncorrect = [];
-        foreach ($flowQuestionIds as $flowIndex => $questionId) {
+        foreach ($isSimulation ? [] : $flowQuestionIds as $flowIndex => $questionId) {
             $result = $liveScore['question_results'][$questionId] ?? [];
             if (!empty($result['answered']) && empty($result['is_correct'])) {
                 $sessionIncorrect[] = $flowIndex;
@@ -187,7 +189,7 @@ class ExamController extends Controller {
         $currentGlobalIndex = array_search((string) $question->id, $allQuestionIds, true);
         $isQuestionCommitted = $currentGlobalIndex !== false
             && in_array((int) $currentGlobalIndex, array_map('intval', (array) ($attendExam->committed_questions ?? [])), true);
-        $dragFeedback = $isQuestionCommitted && $question->question_type === 'drag_drop'
+        $dragFeedback = $isQuestionCommitted && !$isSimulation && $question->question_type === 'drag_drop'
             ? $this->dragDropFeedbackForQuestion($question, $savedDragData)
             : null;
 
@@ -195,7 +197,7 @@ class ExamController extends Controller {
             'pageTitle', 'exam', 'attendExam', 'question', 'questionCount', 'savedAnswer', 'savedDragData',
             'sessionIndex', 'sessionRemaining', 'sessionPaused', 'sessionFlagged', 'sessionRevealed', 'sessionAttempted', 'answeredIndexes',
             'sessionCommitted', 'sessionIncorrect', 'sessionVerified', 'settings', 'showAnswers', 'showLiveScore', 'timerLabel', 'liveScore', 'dragFeedback', 'availableQuestionCount',
-            'examAccessToken', 'examAccessTokenExpires', 'examSecurityEnabled', 'securityWatermarkSettings'
+            'examAccessToken', 'examAccessTokenExpires', 'examSecurityEnabled', 'securityWatermarkSettings', 'isSimulation', 'preventBack'
         ));
     }
 
@@ -311,6 +313,7 @@ class ExamController extends Controller {
                 ? $request->boolean('randomize_options')
                 : $simulationSettings['default_randomize_options'];
             $settings['timer'] = $simulationSettings['timer'];
+            $settings['prevent_back'] = $simulationSettings['prevent_back'];
             $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
                 ? $request->boolean('include_show_answer')
                 : $simulationSettings['default_show_answer'];
@@ -497,6 +500,7 @@ class ExamController extends Controller {
                 ? $request->boolean('randomize_options')
                 : $simulationSettings['default_randomize_options'];
             $settings['timer'] = $simulationSettings['timer'];
+            $settings['prevent_back'] = $simulationSettings['prevent_back'];
             $settings['include_show_answer'] = $simulationSettings['allow_show_answer']
                 ? $request->boolean('include_show_answer')
                 : $simulationSettings['default_show_answer'];
@@ -770,6 +774,11 @@ class ExamController extends Controller {
         $allQuestionIds = $this->attemptQuestionIds($exam, $attendExam);
         $flowQuestionIds = $this->flowQuestionIds($allQuestionIds, $attendExam);
         abort_if($index < 0 || $index >= count($flowQuestionIds), 404);
+        abort_if(
+            $this->preventBackForAttempt($attendExam) && $index < (int) ($attendExam->current_question ?? 0),
+            403,
+            'Going back to previous questions is not allowed in simulation mode.'
+        );
 
         $question = $this->loadQuestionForAttempt($exam, $flowQuestionIds[$index], $attendExam);
         $sessionAnswers = $attendExam->session_answers ?? [];
@@ -781,7 +790,7 @@ class ExamController extends Controller {
         $globalIndex = array_search((string) $question->id, $allQuestionIds, true);
         $revealed = $globalIndex !== false && in_array((int) $globalIndex, array_map('intval', (array) ($attendExam->revealed_questions ?? [])), true);
         $committed = $globalIndex !== false && in_array((int) $globalIndex, array_map('intval', (array) ($attendExam->committed_questions ?? [])), true);
-        $dragFeedback = $committed && $question->question_type === 'drag_drop'
+        $dragFeedback = $committed && !$this->isSimulationAttempt($attendExam) && $question->question_type === 'drag_drop'
             ? $this->dragDropFeedbackForQuestion($question, (array) $savedDragData)
             : null;
 
@@ -913,7 +922,11 @@ class ExamController extends Controller {
 
         $remaining = $request->input('remaining_seconds');
         $lastQuestionIndex = max(0, count($questionIds) - 1);
-        $attendExam->current_question   = max(0, min($lastQuestionIndex, (int) $request->input('current_question', 0)));
+        $requestedIndex = max(0, min($lastQuestionIndex, (int) $request->input('current_question', 0)));
+        if ($this->preventBackForAttempt($attendExam)) {
+            $requestedIndex = max($requestedIndex, (int) ($attendExam->current_question ?? 0));
+        }
+        $attendExam->current_question   = $requestedIndex;
         $attendExam->remaining_seconds  = $remaining === null ? null : max(0, (int) $remaining);
         if ($request->has('is_paused')) {
             $attendExam->is_paused = $request->boolean('is_paused');
@@ -1757,6 +1770,17 @@ class ExamController extends Controller {
     private function isCustomAttempt(?AttendExam $attempt): bool
     {
         return !empty($attempt?->exam_settings['is_custom']);
+    }
+
+    private function isSimulationAttempt(?AttendExam $attempt): bool
+    {
+        return (($attempt?->exam_settings['mode'] ?? 'study') === 'simulation');
+    }
+
+    private function preventBackForAttempt(?AttendExam $attempt): bool
+    {
+        return $this->isSimulationAttempt($attempt)
+            && (bool) ($attempt?->exam_settings['prevent_back'] ?? true);
     }
 
     private function attemptQuestionIds(Exam $exam, AttendExam $attempt, bool $enforceCurrentPlan = true): array
