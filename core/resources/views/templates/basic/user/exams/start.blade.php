@@ -212,6 +212,13 @@
             border-color: hsl(220 18% 62%);
             color: hsl(220 25% 82%);
         }
+        /* Review marking reveals nothing about correctness, so it stays
+           amber in simulation and wins over the neutral answered style. */
+        .is-simulation .question-nav-item.is-review {
+            background: hsl(var(--warning) / 0.18);
+            border-color: hsl(var(--warning));
+            color: hsl(var(--warning));
+        }
         /* No Previous button and no empty slot: the remaining actions
            stretch to the left edge and Next stays at the right edge. */
         .is-prevent-back #previousQuestion {
