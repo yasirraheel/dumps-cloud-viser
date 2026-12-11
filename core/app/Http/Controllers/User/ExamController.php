@@ -11,6 +11,7 @@ use App\Models\ExamAnswer;
 use App\Models\GetCertificateUser;
 use App\Models\Question;
 use App\Models\User;
+use App\Support\ExamRandomizer;
 use App\Support\ExamScoreCalculator;
 use App\Support\ExamSimulationSettings;
 use App\Support\ExamWatermarkSettings;
@@ -323,22 +324,24 @@ class ExamController extends Controller {
                 : $simulationSettings['default_live_score'];
             $settings['simulation_percent'] = $simulationPercent;
             $settings['simulation_count'] = min($simulationCount, count($allQuestionIds));
-            $orderedIds = collect($allQuestionIds)->shuffle()->take($settings['simulation_count'])->values()->all();
+            $orderedIds = array_slice(
+                ExamRandomizer::shuffleQuestions($allQuestionIds, $this->questionMetaFor($allQuestionIds)),
+                0,
+                $settings['simulation_count']
+            );
         } else {
             $orderedIds = $settings['question_order'] === 'random'
-                ? collect($allQuestionIds)->shuffle()->values()->all()
+                ? ExamRandomizer::shuffleQuestions($allQuestionIds, $this->questionMetaFor($allQuestionIds))
                 : $allQuestionIds;
         }
-        $questionOptions = Question::whereIn('id', $orderedIds)
+        $questionOptions = Question::whereIn('id', $allQuestionIds)
             ->with(['options' => fn ($query) => $query->active()->orderBy('id')])
             ->get()->keyBy(fn ($question) => (string) $question->id);
-        $optionOrders = [];
-        foreach ($allQuestionIds as $questionId) {
-            $optionIds = $questionOptions->get($questionId)?->options->pluck('id')->map(fn ($id) => (int) $id)->all() ?? [];
-            $optionOrders[$questionId] = $settings['randomize_options']
-                ? collect($optionIds)->shuffle()->values()->all()
-                : $optionIds;
-        }
+        $optionOrders = ExamRandomizer::optionOrders(
+            array_values(array_unique(array_merge($orderedIds, $allQuestionIds))),
+            $questionOptions,
+            (bool) $settings['randomize_options']
+        );
 
         $seconds = $this->timerSecondsForAttempt($settings['timer'], count($orderedIds), $availableQuestionCount);
         $attemptId = DB::transaction(function () use ($user, $exam, $settings, $orderedIds, $optionOrders, $seconds) {
@@ -511,7 +514,7 @@ class ExamController extends Controller {
         }
 
         if ($settings['question_order'] === 'random') {
-            $orderedIds = collect($orderedIds)->shuffle()->values()->all();
+            $orderedIds = ExamRandomizer::shuffleQuestions($orderedIds, $this->questionMetaFor($orderedIds));
         }
         if ($limitCount !== null && $limitCount < count($orderedIds)) {
             $orderedIds = array_slice($orderedIds, 0, $limitCount);
@@ -522,13 +525,11 @@ class ExamController extends Controller {
         $questionOptions = Question::whereIn('id', $orderedIds)
             ->with(['options' => fn ($query) => $query->active()->orderBy('id')])
             ->get()->keyBy(fn ($question) => (string) $question->id);
-        $optionOrders = [];
-        foreach ($orderedIds as $questionId) {
-            $optionIds = $questionOptions->get($questionId)?->options->pluck('id')->map(fn ($id) => (int) $id)->all() ?? [];
-            $optionOrders[$questionId] = $settings['randomize_options']
-                ? collect($optionIds)->shuffle()->values()->all()
-                : $optionIds;
-        }
+        $optionOrders = ExamRandomizer::optionOrders(
+            $orderedIds,
+            $questionOptions,
+            (bool) $settings['randomize_options']
+        );
 
         $seconds = $this->timerSecondsForAttempt($settings['timer'], count($orderedIds), count($orderedIds));
         $attemptId = DB::transaction(function () use ($user, $primaryExam, $settings, $orderedIds, $optionOrders, $seconds) {
@@ -1807,6 +1808,14 @@ class ExamController extends Controller {
     private function isCustomAttempt(?AttendExam $attempt): bool
     {
         return !empty($attempt?->exam_settings['is_custom']);
+    }
+
+    private function questionMetaFor(array $questionIds): array
+    {
+        return ExamRandomizer::questionMeta(
+            Question::whereIn('id', $questionIds)
+                ->get(['id', 'exam_id', 'question_no', 'sort_order'])
+        );
     }
 
     private function isSimulationAttempt(?AttendExam $attempt): bool

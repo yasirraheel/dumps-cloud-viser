@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Constants\Status;
 use App\Http\Controllers\Controller;
+use App\Support\ExamRandomizer;
 use App\Support\ExamScoreCalculator;
 use App\Support\ExamSimulationSettings;
 use App\Models\AttendExam;
@@ -90,10 +91,18 @@ class ExamAttemptController extends Controller
                 : $simulationSettings['default_live_score'];
             $settings['simulation_percent'] = $simulationPercent;
             $settings['simulation_count'] = min($simulationCount, count($allQuestionIds));
-            $orderedIds = collect($allQuestionIds)->shuffle()->take($settings['simulation_count'])->values()->all();
+            $orderedIds = array_slice(
+                ExamRandomizer::shuffleQuestions($allQuestionIds, ExamRandomizer::questionMeta(
+                    Question::whereIn('id', $allQuestionIds)->get(['id', 'exam_id', 'question_no', 'sort_order'])
+                )),
+                0,
+                $settings['simulation_count']
+            );
         } else {
             $orderedIds = $settings['question_order'] === 'random'
-                ? collect($allQuestionIds)->shuffle()->values()->all()
+                ? ExamRandomizer::shuffleQuestions($allQuestionIds, ExamRandomizer::questionMeta(
+                    Question::whereIn('id', $allQuestionIds)->get(['id', 'exam_id', 'question_no', 'sort_order'])
+                ))
                 : $allQuestionIds;
         }
 
@@ -102,13 +111,11 @@ class ExamAttemptController extends Controller
             ->get()
             ->keyBy(fn ($q) => (string) $q->id);
 
-        $optionOrders = [];
-        foreach ($orderedIds as $questionId) {
-            $optionIds = $questionOptions->get($questionId)?->options->pluck('id')->map(fn ($id) => (int) $id)->all() ?? [];
-            $optionOrders[$questionId] = $settings['randomize_options']
-                ? collect($optionIds)->shuffle()->values()->all()
-                : $optionIds;
-        }
+        $optionOrders = ExamRandomizer::optionOrders(
+            $orderedIds,
+            $questionOptions,
+            (bool) $settings['randomize_options']
+        );
 
         $seconds = $this->timerSeconds($settings['timer'], count($orderedIds));
 
