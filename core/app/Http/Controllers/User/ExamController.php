@@ -2793,7 +2793,7 @@ class ExamController extends Controller {
             ->with(['options' => fn ($q) => $q->active()->select(['id', 'question_id', 'title'])])
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->get(['id', 'exam_id', 'title', 'sort_order']);
+            ->get(['id', 'exam_id', 'title', 'sort_order', 'answer_data']);
 
         $keywordGroups = $this->parseKeywordGroups($keywordsRaw);
         $correctSet = $excludeCorrect ? array_fill_keys($historyPools['correct'], true) : [];
@@ -2884,9 +2884,21 @@ class ExamController extends Controller {
 
     private function customQuestionDedupKey(Question $question): string
     {
+        // Title alone is not identity: different drag-and-drop questions
+        // share generic titles. Options and answer data must match too,
+        // so only true copies (Duplicate bank) collapse into one.
         $prompt = preg_replace('/\bchoose\s+(one|two|all)\s+answers?\b/i', ' ', strip_tags((string) $question->title));
         $normalized = $this->normalizeSearchText((string) $prompt);
-        return $normalized !== '' ? 'prompt:' . $normalized : 'id:' . $question->id;
+        if ($normalized === '') {
+            return 'id:' . $question->id;
+        }
+        $optionTitles = $question->options
+            ->map(fn ($option) => $this->normalizeSearchText((string) $option->title))
+            ->sort()
+            ->implode('|');
+        $answerData = $question->answer_data;
+        $answerData = is_string($answerData) ? $answerData : json_encode($answerData);
+        return 'prompt:' . md5($normalized . '::' . $optionTitles . '::' . $this->normalizeSearchText((string) $answerData));
     }
 
     private function normalizeSearchText(string $value): string
