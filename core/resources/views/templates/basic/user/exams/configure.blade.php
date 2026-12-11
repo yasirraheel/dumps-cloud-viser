@@ -93,10 +93,16 @@
                                     </div>
                                 </div>
 
-                                <div class="mb-3" id="preventBackRow" @if ($examSettings['mode'] !== 'simulation') hidden @endif>
+                                <div class="mb-3" id="preventBackRow">
                                     <div class="form--switch base justify-content-start flex-nowrap">
-                                        <input class="form-check-input" type="checkbox" id="preventBackToggle" @checked($simulationSettings['prevent_back']) disabled>
+                                        <input class="form-check-input" type="checkbox" name="prevent_back" value="1" id="preventBackToggle" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['prevent_back'] : ($examSettings['prevent_back'] ?? false))>
                                         <label class="form-check-label" for="preventBackToggle">@lang('Cannot go back to previous questions')</label>
+                                    </div>
+                                </div>
+                                <div class="mb-3" id="simulationFullRow" @if ($examSettings['mode'] !== 'simulation') hidden @endif>
+                                    <div class="form--switch base justify-content-start flex-nowrap">
+                                        <input class="form-check-input" type="checkbox" name="simulation_full" value="1" id="simulationFullToggle" @checked($examSettings['simulation_full'] ?? false)>
+                                        <label class="form-check-label" for="simulationFullToggle">@lang('Use 100% questions (full bank)')</label>
                                     </div>
                                 </div>
                                 <div class="mb-3">
@@ -146,6 +152,7 @@
                 randomizeOptions: randomizeOptions?.checked,
                 showLiveScore: showLiveScore?.checked,
                 includeShowAnswer: includeShowAnswer?.checked,
+                preventBack: document.getElementById('preventBackToggle')?.checked,
             };
 
             const applyMode = (mode) => {
@@ -159,7 +166,7 @@
                 });
                 simulationNote.hidden = !simulation;
                 const preventBackRow = document.getElementById('preventBackRow');
-                if (preventBackRow) preventBackRow.hidden = !simulation;
+                if (preventBackRow) preventBackRow.hidden = false;
                 if (timerTrigger) {
                     timerTrigger.disabled = simulation;
                     if (simulation && timerMenu) {
@@ -177,6 +184,10 @@
                     randomizeOptions.checked = simulationSettings.default_randomize_options;
                     showLiveScore.checked = simulationSettings.default_live_score;
                     includeShowAnswer.checked = simulationSettings.default_show_answer;
+                    const preventBackToggle = document.getElementById('preventBackToggle');
+                    if (preventBackToggle) { preventBackToggle.checked = !!simulationSettings.prevent_back; preventBackToggle.disabled = true; }
+                    const simulationFullRow = document.getElementById('simulationFullRow');
+                    if (simulationFullRow) simulationFullRow.hidden = false;
                     randomizeQuestions.disabled = simulationSettings.force_random_questions;
                     randomizeOptions.disabled = !simulationSettings.allow_randomize_options;
                     showLiveScore.disabled = !simulationSettings.allow_live_score;
@@ -189,6 +200,10 @@
                     randomizeOptions.checked = studyDefaults.randomizeOptions;
                     showLiveScore.checked = studyDefaults.showLiveScore;
                     includeShowAnswer.checked = studyDefaults.includeShowAnswer;
+                    const preventBackToggle = document.getElementById('preventBackToggle');
+                    if (preventBackToggle) { preventBackToggle.checked = !!studyDefaults.preventBack; preventBackToggle.disabled = false; }
+                    const simulationFullRow = document.getElementById('simulationFullRow');
+                    if (simulationFullRow) simulationFullRow.hidden = true;
                     randomizeQuestions.disabled = false;
                     randomizeOptions.disabled = false;
                     showLiveScore.disabled = false;

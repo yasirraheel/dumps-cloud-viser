@@ -128,7 +128,7 @@ class ExamController extends Controller {
         $timerLabel = $this->timerLabel($settings, $questionCount, $availableQuestionCount);
         $liveScore = $this->liveScoreForAttempt($exam, $attendExam, $allQuestionIds, $flowQuestionIds, true);
         $isSimulation = ($settings['mode'] ?? 'study') === 'simulation';
-        $preventBack = $isSimulation && (bool) ($settings['prevent_back'] ?? true);
+        $preventBack = (bool) ($settings['prevent_back'] ?? $isSimulation);
         $sessionIncorrect = [];
         foreach ($isSimulation ? [] : $flowQuestionIds as $flowIndex => $questionId) {
             $result = $liveScore['question_results'][$questionId] ?? [];
@@ -302,6 +302,8 @@ class ExamController extends Controller {
             'show_score_live' => 'nullable|boolean',
             'include_show_answer' => 'nullable|boolean',
             'timer' => 'required|in:not_timed,ccna_120,90_mins,60_mins,30s_per_q,60s_per_q,90s_per_q',
+            'prevent_back' => 'nullable|boolean',
+            'simulation_full' => 'nullable|boolean',
         ]);
 
         if ($validated['mode'] === 'simulation' && !$user->plan?->allowsSimulation()) {
@@ -316,13 +318,19 @@ class ExamController extends Controller {
             'show_score_live' => $request->boolean('show_score_live'),
             'include_show_answer' => $request->boolean('include_show_answer'),
             'timer' => $validated['timer'],
+            'prevent_back' => $request->boolean('prevent_back'),
+            'simulation_full' => $request->boolean('simulation_full'),
         ];
         if ($settings['mode'] === 'simulation') {
             $simulationSettings = ExamSimulationSettings::current();
-            $simulationPercent = random_int($simulationSettings['question_min'], $simulationSettings['question_max']);
-            $simulationCount = $exam->isAggregate()
-                ? random_int($simulationSettings['question_min'], $simulationSettings['question_max'])
-                : max(1, (int) round(count($allQuestionIds) * ($simulationPercent / 100)));
+            $simulationPercent = $settings['simulation_full']
+                ? 100
+                : random_int($simulationSettings['question_min'], $simulationSettings['question_max']);
+            $simulationCount = $settings['simulation_full']
+                ? count($allQuestionIds)
+                : ($exam->isAggregate()
+                    ? random_int($simulationSettings['question_min'], $simulationSettings['question_max'])
+                    : max(1, (int) round(count($allQuestionIds) * ($simulationPercent / 100))));
 
             $settings['question_order'] = $simulationSettings['force_random_questions'] ? 'random' : $validated['question_order'];
             // When the admin does not let the user change an option, the
@@ -475,6 +483,8 @@ class ExamController extends Controller {
             'show_score_live' => 'nullable|boolean',
             'include_show_answer' => 'nullable|boolean',
             'timer' => 'required|in:not_timed,ccna_120,90_mins,60_mins,30s_per_q,60s_per_q,90s_per_q',
+            'prevent_back' => 'nullable|boolean',
+            'simulation_full' => 'nullable|boolean',
         ]);
 
         if ($validated['mode'] === 'simulation' && !$user->plan?->allowsSimulation()) {
@@ -504,6 +514,8 @@ class ExamController extends Controller {
             'timer' => $validated['timer'],
             'is_custom' => true,
             'keywords' => trim((string) ($validated['keywords'] ?? '')),
+            'prevent_back' => $request->boolean('prevent_back'),
+            'simulation_full' => $request->boolean('simulation_full'),
         ];
 
         $limitRaw = trim((string) ($validated['question_limit'] ?? 'all'));
@@ -531,6 +543,9 @@ class ExamController extends Controller {
 
         if ($settings['question_order'] === 'random') {
             $orderedIds = ExamRandomizer::shuffleQuestions($orderedIds, $this->questionMetaFor($orderedIds));
+        }
+        if ($settings['mode'] === 'simulation' && $settings['simulation_full']) {
+            $limitCount = null;
         }
         if ($limitCount !== null && $limitCount < count($orderedIds)) {
             $orderedIds = array_slice($orderedIds, 0, $limitCount);
@@ -1860,8 +1875,10 @@ class ExamController extends Controller {
 
     private function preventBackForAttempt(?AttendExam $attempt): bool
     {
-        return $this->isSimulationAttempt($attempt)
-            && (bool) ($attempt?->exam_settings['prevent_back'] ?? true);
+        // Available in study mode too, by the user's own choice. Older
+        // simulation attempts without the snapshot default to true.
+        return (bool) ($attempt?->exam_settings['prevent_back']
+            ?? $this->isSimulationAttempt($attempt));
     }
 
     private function attemptQuestionIds(Exam $exam, AttendExam $attempt, bool $enforceCurrentPlan = true): array
@@ -1995,6 +2012,8 @@ class ExamController extends Controller {
             'show_score_live' => true,
             'include_show_answer' => true,
             'timer' => 'not_timed',
+            'prevent_back' => false,
+            'simulation_full' => false,
         ];
     }
 

@@ -198,7 +198,8 @@
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" id="randomizeQuestions" @checked($examSettings['question_order'] === 'random' || ($examSettings['mode'] === 'simulation' && $simulationSettings['force_random_questions']))><label class="form-check-label" for="randomizeQuestions">@lang('Randomize question order')</label></div></div>
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="randomize_options" value="1" id="randomizeOptions" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_randomize_options'] : $examSettings['randomize_options'])><label class="form-check-label" for="randomizeOptions">@lang('Randomize answer options')</label></div></div>
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="show_score_live" value="1" id="showLiveScore" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_live_score'] : $examSettings['show_score_live'])><label class="form-check-label" for="showLiveScore">@lang('Show live score and percentage')</label></div></div>
-                                            <div class="col-12 col-md-6" id="preventBackRow" @if ($examSettings['mode'] !== 'simulation') hidden @endif><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" id="preventBackToggle" @checked($simulationSettings['prevent_back']) disabled><label class="form-check-label" for="preventBackToggle">@lang('Cannot go back to previous questions')</label></div></div>
+                                            <div class="col-12 col-md-6" id="preventBackRow"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="prevent_back" value="1" id="preventBackToggle" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['prevent_back'] : ($examSettings['prevent_back'] ?? false))><label class="form-check-label" for="preventBackToggle">@lang('Cannot go back to previous questions')</label></div></div>
+                                            <div class="col-12 col-md-6" id="simulationFullRow" @if ($examSettings['mode'] !== 'simulation') hidden @endif><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="simulation_full" value="1" id="simulationFullToggle" @checked($examSettings['simulation_full'] ?? false)><label class="form-check-label" for="simulationFullToggle">@lang('Use 100% questions (full bank)')</label></div></div>
                                             <div class="col-12 col-md-6"><div class="form--switch base justify-content-start flex-nowrap"><input class="form-check-input" type="checkbox" name="include_show_answer" value="1" id="includeShowAnswer" @checked($examSettings['mode'] === 'simulation' ? $simulationSettings['default_show_answer'] : $examSettings['include_show_answer'])><label class="form-check-label" for="includeShowAnswer">@lang('Include Show Answer button')</label></div></div>
                                         </div>
                                     </div>
@@ -260,6 +261,7 @@
                 randomizeOptions: randomizeOptions?.checked,
                 showLiveScore: showLiveScore?.checked,
                 includeShowAnswer: includeShowAnswer?.checked,
+                preventBack: document.getElementById('preventBackToggle')?.checked,
             };
 
             const applyMode = (mode) => {
@@ -273,7 +275,7 @@
                 });
                 if (simulationNote) simulationNote.hidden = !simulation;
                 const preventBackRow = document.getElementById('preventBackRow');
-                if (preventBackRow) preventBackRow.hidden = !simulation;
+                if (preventBackRow) preventBackRow.hidden = false;
 
                 if (simulation) {
                     if (simulationSettings.force_random_questions) {
@@ -287,6 +289,10 @@
                     showLiveScore.checked = !!simulationSettings.default_live_score;
                     includeShowAnswer.disabled = !simulationSettings.allow_show_answer;
                     includeShowAnswer.checked = !!simulationSettings.default_show_answer;
+                    const preventBackToggle = document.getElementById('preventBackToggle');
+                    if (preventBackToggle) { preventBackToggle.checked = !!simulationSettings.prevent_back; preventBackToggle.disabled = true; }
+                    const simulationFullRow = document.getElementById('simulationFullRow');
+                    if (simulationFullRow) simulationFullRow.hidden = false;
                     timerValue.value = simulationSettings.timer || 'ccna_120';
                     timerLabel.textContent = timerLabels[timerValue.value] || timerLabels.ccna_120;
                     timerTrigger.disabled = true;
@@ -302,6 +308,10 @@
                     randomizeOptions.checked = !!studyDefaults.randomizeOptions;
                     showLiveScore.checked = !!studyDefaults.showLiveScore;
                     includeShowAnswer.checked = !!studyDefaults.includeShowAnswer;
+                    const preventBackToggle = document.getElementById('preventBackToggle');
+                    if (preventBackToggle) { preventBackToggle.checked = !!studyDefaults.preventBack; preventBackToggle.disabled = false; }
+                    const simulationFullRow = document.getElementById('simulationFullRow');
+                    if (simulationFullRow) simulationFullRow.hidden = true;
                     timerValue.value = studyDefaults.timer || 'not_timed';
                     timerLabel.textContent = studyDefaults.timerLabel || timerLabels.not_timed;
                 }
