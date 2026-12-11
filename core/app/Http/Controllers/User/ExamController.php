@@ -163,6 +163,22 @@ class ExamController extends Controller {
         $sessionRemaining  = $attendExam->remaining_seconds;
         $sessionPaused = (bool) ($attendExam->is_paused ?? false);
         $sessionFlagged    = $this->globalIndicesToFlowIndices((array) ($attendExam->flagged_questions ?? []), $flowQuestionIds, $allQuestionIds);
+        // Mark for Review is global per user: a question marked in any
+        // bank, custom exam or simulation shows marked everywhere.
+        if (\Illuminate\Support\Facades\Schema::hasTable('user_question_marks')) {
+            $markedQuestionIds = DB::table('user_question_marks')
+                ->where('user_id', $user->id)
+                ->whereIn('question_id', $flowQuestionIds)
+                ->pluck('question_id')
+                ->map(fn ($id) => (string) $id)
+                ->all();
+            foreach ($flowQuestionIds as $flowIndex => $questionId) {
+                if (in_array((string) $questionId, $markedQuestionIds, true)) {
+                    $sessionFlagged[] = $flowIndex;
+                }
+            }
+            $sessionFlagged = array_values(array_unique($sessionFlagged));
+        }
         $sessionRevealed   = $this->globalIndicesToFlowIndices((array) ($attendExam->revealed_questions ?? []), $flowQuestionIds, $allQuestionIds);
         $sessionCommitted  = $this->globalIndicesToFlowIndices((array) ($attendExam->committed_questions ?? []), $flowQuestionIds, $allQuestionIds);
         $answeredIndexes = [];
@@ -1003,6 +1019,25 @@ class ExamController extends Controller {
         );
         $attendExam->updated_at         = now();
         $attendExam->save();
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('user_question_marks')) {
+            $flaggedFlowSet = array_fill_keys(array_map('intval', (array) $request->input('flagged_questions', [])), true);
+            foreach ($questionIds as $flowIndex => $questionId) {
+                if (isset($flaggedFlowSet[$flowIndex])) {
+                    DB::table('user_question_marks')->insertOrIgnore([
+                        'user_id' => $attendExam->user_id,
+                        'question_id' => (int) $questionId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                } else {
+                    DB::table('user_question_marks')
+                        ->where('user_id', $attendExam->user_id)
+                        ->where('question_id', (int) $questionId)
+                        ->delete();
+                }
+            }
+        }
 
         [$freshAccessToken, $freshAccessExpires] = $this->examAccessCredentials($attendExam);
 
