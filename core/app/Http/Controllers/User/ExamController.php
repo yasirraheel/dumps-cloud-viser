@@ -2440,8 +2440,30 @@ class ExamController extends Controller {
         $selectedOptionIds = $answerRows->pluck('option_id')->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0)->all();
         $pageTitle = 'Review Exam';
 
+        // Mark for Review shows here too: this attempt's flags plus the
+        // user's global marks from every bank, custom exam and simulation.
+        $markedIndices = $this->globalIndicesToFlowIndices(
+            (array) ($attendExam->flagged_questions ?? []),
+            $reviewQuestionIds,
+            $allQuestionIds
+        );
+        if (\Illuminate\Support\Facades\Schema::hasTable('user_question_marks')) {
+            $markedQuestionIds = DB::table('user_question_marks')
+                ->where('user_id', $attendExam->user_id)
+                ->whereIn('question_id', $reviewQuestionIds)
+                ->pluck('question_id')
+                ->map(fn ($id) => (string) $id)
+                ->all();
+            foreach ($reviewQuestionIds as $flowIndex => $questionId) {
+                if (in_array((string) $questionId, $markedQuestionIds, true)) {
+                    $markedIndices[] = $flowIndex;
+                }
+            }
+            $markedIndices = array_values(array_unique($markedIndices));
+        }
+
         return view('Template::user.exams.review', compact(
-            'pageTitle', 'exam', 'attendExam', 'question', 'questionResult', 'selectedOptionIds', 'questionCount', 'index'
+            'pageTitle', 'exam', 'attendExam', 'question', 'questionResult', 'selectedOptionIds', 'questionCount', 'index', 'markedIndices'
         ));
     }
 
