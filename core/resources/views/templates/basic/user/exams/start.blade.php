@@ -980,10 +980,9 @@
                 async function recheckIndex(index,payload,isDrag){
                     if(isSimulation)return;
                     if(revealed.has(index)||committed.has(index))return;
-                    if(!incorrectIndexes.has(index)&&!recheckable.has(index))return;
                     if(isDrag)return;
                     const answered=Array.isArray(payload.answer)?payload.answer.length>0:(payload.answer!==null&&payload.answer!==undefined&&payload.answer!=='');
-                    if(!answered){incorrectIndexes.add(index);refresh();return}
+                    if(!answered){incorrectIndexes.delete(index);refresh();return}
                     const seq=(recheckSeq.get(index)||0)+1;recheckSeq.set(index,seq);
                     try{
                         const {response,payload:result}=await fetchJsonWithTimeout(checkUrl.replace('__INDEX__',String(index)),{method:'POST',headers:examAccessHeaders({'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrfToken,'X-Requested-With':'XMLHttpRequest'}),body:JSON.stringify({answer:payload.answer,answer_data:payload.answerData})},5000);
@@ -1591,7 +1590,16 @@
                             notify('success','@lang('Question verification removed.')');
                         }
                         const navBtn=document.querySelector('.question-nav-item[data-go-to="'+current+'"]');
-                        if(navBtn)navBtn.classList.toggle('is-verified',mode==='verify');
+                        if(navBtn){
+                            navBtn.classList.toggle('is-unverified',mode==='unverify');
+                            if(mode==='unverify'){
+                                navBtn.title='@lang('Unverified question')';
+                                navBtn.setAttribute('aria-label','@lang('Question') '+(current+1)+', @lang('unverified')');
+                            }else{
+                                navBtn.removeAttribute('title');
+                                navBtn.removeAttribute('aria-label');
+                            }
+                        }
                         syncFooterVerify(node);
                     }catch(error){
                         notify('error',mode==='unverify'?'@lang('Unable to unverify this question. Please try again.')':'@lang('Unable to verify this question. Please try again.')');
