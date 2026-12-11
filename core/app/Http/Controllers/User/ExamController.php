@@ -2551,8 +2551,33 @@ class ExamController extends Controller {
             $markedIndices = array_values(array_unique($markedIndices));
         }
 
+        // Board colours for every question: correct green, incorrect red.
+        $allQuestions = $this->questionQuery($exam, $attendExam)
+            ->active()
+            ->select(['id', 'exam_id', 'question_type', 'answer_data', 'result_option_id', 'sort_order'])
+            ->with('options', fn ($query) => $query->active()->select(['id', 'question_id']))
+            ->get()
+            ->values();
+        $allAnswerRows = $attendExam->examAnswer()->get();
+        $allScore = $this->scoreStoredAttempt(
+            $allQuestions,
+            $allAnswerRows,
+            array_map('intval', (array) ($attendExam->committed_questions ?? [])),
+            (float) $exam->pass_percentage
+        );
+        $correctIndices = [];
+        $incorrectIndices = [];
+        foreach ($reviewQuestionIds as $flowIndex => $questionId) {
+            $result = $allScore['question_results'][(string) $questionId] ?? [];
+            if (!empty($result['answered']) && !empty($result['is_correct'])) {
+                $correctIndices[] = $flowIndex;
+            } elseif (!empty($result['answered'])) {
+                $incorrectIndices[] = $flowIndex;
+            }
+        }
+
         return view('Template::user.exams.review', compact(
-            'pageTitle', 'exam', 'attendExam', 'question', 'questionResult', 'selectedOptionIds', 'questionCount', 'index', 'markedIndices'
+            'pageTitle', 'exam', 'attendExam', 'question', 'questionResult', 'selectedOptionIds', 'questionCount', 'index', 'markedIndices', 'correctIndices', 'incorrectIndices'
         ));
     }
 
