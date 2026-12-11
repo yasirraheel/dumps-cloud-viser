@@ -552,6 +552,16 @@ class ExamController extends Controller {
         }
 
         $settings['custom_title'] = 'Custom Exam (' . count($orderedIds) . ' Qs)';
+        $settings['custom_config'] = [
+            'bank_ids' => array_values(array_map('intval', (array) ($validated['exam_ids'] ?? []))),
+            'bank_titles' => Exam::whereIn('id', (array) ($validated['exam_ids'] ?? []))
+                ->pluck('title')->all(),
+            'include_incorrect' => !empty($validated['include_incorrect']),
+            'include_marked' => !empty($validated['include_marked']),
+            'exclude_correct' => !empty($validated['exclude_correct']),
+            'keywords' => trim((string) ($validated['keywords'] ?? '')),
+            'question_limit' => trim((string) ($validated['question_limit'] ?? 'all')),
+        ];
 
         $questionOptions = Question::whereIn('id', $orderedIds)
             ->with(['options' => fn ($query) => $query->active()->orderBy('id')])
@@ -1722,6 +1732,7 @@ class ExamController extends Controller {
                 fn ($result) => !empty($result['answered']) && empty($result['is_correct'])
             ));
 
+            $examLog->setAttribute('config_summary', $this->attemptConfigSummary($examLog, $questions));
             $examLog->setAttribute('retake_question_counts', [
                 'all' => $questions->count(),
                 'missed' => count(array_filter(
@@ -1736,6 +1747,65 @@ class ExamController extends Controller {
         $historyStats = $this->historyStats($user->id);
 
         return view('Template::user.exams.history', compact('pageTitle', 'examLogs', 'historyStats'));
+    }
+
+    private function attemptConfigSummary(AttendExam $attempt, $questions): array
+    {
+        $settings = (array) ($attempt->exam_settings ?? []);
+        if (empty($settings['is_custom'])) {
+            return [];
+        }
+        $config = (array) ($settings['custom_config'] ?? []);
+        $bankTitles = (array) ($config['bank_titles'] ?? []);
+        if (!$bankTitles) {
+            // Older custom attempts: derive banks from the questions used.
+            $bankIds = $questions->pluck('exam_id')->unique()->filter()->all();
+            $bankTitles = $bankIds
+                ? Exam::whereIn('id', $bankIds)->pluck('title')->all()
+                : [];
+        }
+        $lines = [];
+        if ($bankTitles) {
+            $lines[] = 'Banks: ' . implode(', ', $bankTitles);
+        }
+        $pools = [];
+        if (!empty($config['include_incorrect'])) {
+            $pools[] = 'Incorrect';
+        }
+        if (!empty($config['include_marked'])) {
+            $pools[] = 'Marked / Flagged';
+        }
+        if (!empty($config['exclude_correct'])) {
+            $pools[] = 'Exclude mastered';
+        }
+        if ($pools) {
+            $lines[] = 'Pools: ' . implode(', ', $pools);
+        }
+        if (!empty($config['keywords'])) {
+            $lines[] = 'Keywords: ' . $config['keywords'];
+        }
+        if (!empty($config['question_limit']) && $config['question_limit'] !== 'all') {
+            $lines[] = 'Limit: ' . $config['question_limit'] . ' questions';
+        }
+        $options = [ucfirst($settings['mode'] ?? 'study') . ' mode'];
+        $options[] = ($settings['question_order'] ?? 'original') === 'random' ? 'Random order' : 'Original order';
+        if (!empty($settings['randomize_options'])) {
+            $options[] = 'Random options';
+        }
+        if (!empty($settings['prevent_back'])) {
+            $options[] = 'Cannot go back';
+        }
+        if (!empty($settings['simulation_full'])) {
+            $options[] = '100% questions';
+        }
+        if (!empty($settings['show_score_live'])) {
+            $options[] = 'Live score';
+        }
+        if (!empty($settings['include_show_answer'])) {
+            $options[] = 'Show Answer';
+        }
+        $lines[] = implode(' · ', $options);
+        return $lines;
     }
 
     private function historyStats(int $userId): array

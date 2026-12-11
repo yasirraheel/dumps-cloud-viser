@@ -94,6 +94,9 @@
                                         <span class="fw-bold text--base">
                                             {{ __($examLog?->exam_settings['custom_title'] ?? $examLog?->exam?->title ?? '') }}
                                         </span>
+                                        @foreach (($examLog->config_summary ?? []) as $configLine)
+                                            <div style="font-size: 12px; margin-top: 3px; opacity: 0.85;">{{ $configLine }}</div>
+                                        @endforeach
                                     </div>
                                 </td>
 
