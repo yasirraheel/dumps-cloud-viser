@@ -180,6 +180,17 @@
             border-color: hsl(38 92% 50% / 0.45);
             background: hsl(38 92% 50% / 0.1);
         }
+
+        /* Current bubble must be unmistakable on the board. */
+        .question-nav-item.is-current {
+            background: hsl(var(--base)) !important;
+            border-color: hsl(var(--white)) !important;
+            box-shadow: 0 0 0 2px hsl(var(--section-bg)), 0 0 0 4px hsl(var(--base));
+            color: hsl(var(--black)) !important;
+            font-weight: 800;
+            transform: scale(1.08);
+            z-index: 1;
+        }
         .question-nav-item.is-unverified {
             position: relative;
         }
