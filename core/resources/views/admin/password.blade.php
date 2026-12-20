@@ -42,17 +42,17 @@
 
                         <div class="form-group">
                             <label>@lang('Password')</label>
-                            <div class="password-field-wrap"><input class="form-control" type="password" name="old_password" required><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
+                            <div class="password-field-wrap"><input class="form-control" type="password" name="old_password" required autocomplete="current-password"><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                         </div>
 
                         <div class="form-group">
                             <label>@lang('New Password')</label>
-                            <div class="password-field-wrap"><input class="form-control" type="password" name="password" required><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
+                            <div class="password-field-wrap"><input class="form-control" type="password" name="password" required autocomplete="new-password"><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                         </div>
 
                         <div class="form-group">
                             <label>@lang('Confirm Password')</label>
-                            <div class="password-field-wrap"><input class="form-control" type="password" name="password_confirmation" required><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
+                            <div class="password-field-wrap"><input class="form-control" type="password" name="password_confirmation" required autocomplete="new-password"><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                         </div>
                         <button type="submit" class="btn btn--primary w-100 btn-lg h-45">@lang('Submit')</button>
                     </form>

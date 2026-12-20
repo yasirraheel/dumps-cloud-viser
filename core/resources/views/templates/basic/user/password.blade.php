@@ -15,11 +15,11 @@
                                 </div>
                                 <div class="form-group">
                                     <label class="form--label">@lang('Password')</label>
-                                    <div class="password-field-wrap"><input type="password" class="form--control md-style @if (gs('secure_password')) secure-password @endif" name="password" required autocomplete="current-password"><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
+                                    <div class="password-field-wrap"><input type="password" class="form--control md-style @if (gs('secure_password')) secure-password @endif" name="password" required autocomplete="new-password"><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                                 </div>
                                 <div class="form-group">
                                     <label class="form--label">@lang('Confirm Password')</label>
-                                    <div class="password-field-wrap"><input type="password" class="form--control md-style" name="password_confirmation" required autocomplete="current-password"><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
+                                    <div class="password-field-wrap"><input type="password" class="form--control md-style" name="password_confirmation" required autocomplete="new-password"><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                                 </div>
                                 <button type="submit" class="w-100 btn btn--base">@lang('Submit')</button>
                             </form>
