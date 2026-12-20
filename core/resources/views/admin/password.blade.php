@@ -42,17 +42,17 @@
 
                         <div class="form-group">
                             <label>@lang('Password')</label>
-                            <input class="form-control" type="password" name="old_password" required>
+                            <div class="password-field-wrap"><input class="form-control" type="password" name="old_password" required><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                         </div>
 
                         <div class="form-group">
                             <label>@lang('New Password')</label>
-                            <input class="form-control" type="password" name="password" required>
+                            <div class="password-field-wrap"><input class="form-control" type="password" name="password" required><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                         </div>
 
                         <div class="form-group">
                             <label>@lang('Confirm Password')</label>
-                            <input class="form-control" type="password" name="password_confirmation" required>
+                            <div class="password-field-wrap"><input class="form-control" type="password" name="password_confirmation" required><button type="button" class="password-view-btn" tabindex="-1" aria-label="Show password"><i class="las la-eye"></i></button></div>
                         </div>
                         <button type="submit" class="btn btn--primary w-100 btn-lg h-45">@lang('Submit')</button>
                     </form>
@@ -69,9 +69,29 @@
 @endpush
 @push('style')
     <style>
+        .password-field-wrap{position:relative}
+        .password-field-wrap input{padding-right:44px}
+        .password-view-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#6c757d;font-size:20px;line-height:1;padding:6px;cursor:pointer}
+        .password-view-btn:hover{color:#333}
+    </style>
+    <style>
         .list-group-item:first-child{
             border-top-left-radius:unset;
             border-top-right-radius:unset;
         }
     </style>
+@endpush
+@push('script')
+    <script>
+        document.querySelectorAll('.password-view-btn').forEach(function(btn){
+            btn.addEventListener('click',function(){
+                var input=btn.parentElement.querySelector('input');
+                var show=input.type==='password';
+                input.type=show?'text':'password';
+                btn.innerHTML=show?'<i class="las la-eye-slash"></i>':'<i class="las la-eye"></i>';
+                btn.setAttribute('aria-label',show?'Hide password':'Show password');
+                input.focus();
+            });
+        });
+    </script>
 @endpush
