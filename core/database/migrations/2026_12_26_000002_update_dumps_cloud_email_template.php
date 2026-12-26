@@ -8,71 +8,141 @@ return new class extends Migration {
     {
         $template = <<<'HTML'
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<meta http-equiv="X-UA-Compatible" content="IE=edge">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{site_name}}</title>
-<style type="text/css">
-  .ReadMsgBody { width: 100%; background-color: #0b0d0e; }
-  .ExternalClass { width: 100%; background-color: #0b0d0e; }
-  .ExternalClass, .ExternalClass p, .ExternalClass span, .ExternalClass font, .ExternalClass td, .ExternalClass div { line-height: 140%; }
-  body { -webkit-text-size-adjust: none; -ms-text-size-adjust: none; margin: 0; padding: 0; background-color: #0b0d0e; }
-  table { border-spacing: 0; border-collapse: collapse; margin: 0 auto; }
-  a { color: {{base_color}}; text-decoration: none; }
-  @media only screen and (max-width: 620px) {
-    .email-card { width: 94% !important; }
-    .email-pad { padding-left: 22px !important; padding-right: 22px !important; }
-  }
+  <!--[if !mso]><!-->
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <!--<![endif]-->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title></title>
+  <style type="text/css">
+.ReadMsgBody { width: 100%; background-color: #ffffff; }
+.ExternalClass { width: 100%; background-color: #ffffff; }
+.ExternalClass, .ExternalClass p, .ExternalClass span, .ExternalClass font, .ExternalClass td, .ExternalClass div { line-height: 100%; }
+html { width: 100%; }
+body { -webkit-text-size-adjust: none; -ms-text-size-adjust: none; margin: 0; padding: 0; }
+table { border-spacing: 0; table-layout: fixed; margin: 0 auto;border-collapse: collapse; }
+table table table { table-layout: auto; }
+.yshortcuts a { border-bottom: none !important; }
+img:hover { opacity: 0.9 !important; }
+a { color: {{base_color}}; text-decoration: none; }
+.textbutton a { font-family: 'open sans', arial, sans-serif !important;}
+.btn-link a { color:#FFFFFF !important;}
+
+@media only screen and (max-width: 480px) {
+body { width: auto !important; }
+*[class="table-inner"] { width: 90% !important; text-align: center !important; }
+*[class="table-full"] { width: 100% !important; text-align: center !important; }
+/* image */
+img[class="img1"] { width: 100% !important; height: auto !important; }
+}
 </style>
-<table width="100%" bgcolor="#0b0d0e" border="0" cellpadding="0" cellspacing="0" style="background-color:#0b0d0e; padding: 36px 0;">
-  <tr>
-    <td align="center">
-      <table class="email-card" width="600" border="0" cellpadding="0" cellspacing="0" style="width:600px; max-width:600px; border-radius:12px; overflow:hidden; border:1px solid #1f2428; background-color:#ffffff;">
-        <!-- Dynamic Top Accent Bar -->
-        <tr>
-          <td height="4" bgcolor="{{base_color}}" style="background-color:{{base_color}}; font-size:0; line-height:0;">&nbsp;</td>
-        </tr>
-        <!-- VIP Dark Header with Dumps.Cloud Logo -->
-        <tr>
-          <td class="email-pad" bgcolor="#0f1214" align="center" style="background-color:#0f1214; padding: 28px 36px 24px; border-bottom: 1px solid #1f2428;">
-            <a href="{{site_url}}" target="_blank" style="display:inline-block;">
-              <img src="{{logo_url}}" width="210" alt="{{site_name}}" style="display:block; border:0; max-width:210px; height:auto;">
-            </a>
-            <div style="margin-top:10px; font-family:'Segoe UI', Arial, sans-serif; font-size:11px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:{{base_color}};">
-              System Notification
-            </div>
-          </td>
-        </tr>
-        <!-- Body Content -->
-        <tr>
-          <td class="email-pad" bgcolor="#ffffff" style="background-color:#ffffff; padding: 34px 36px 30px; text-align:left;">
-            <h2 style="margin:0 0 6px; font-family:'Segoe UI', Arial, sans-serif; font-size:20px; font-weight:700; color:#111827;">
-              Hello {{fullname}}
-            </h2>
-            <p style="margin:0 0 18px; font-family:'Segoe UI', Arial, sans-serif; font-size:13px; color:#6b7280;">
-              Account: <strong style="color:#374151;">{{username}}</strong>
-            </p>
-            <table width="48" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 22px;">
-              <tr>
-                <td height="3" bgcolor="{{base_color}}" style="background-color:{{base_color}}; border-radius:2px; font-size:0; line-height:0;">&nbsp;</td>
-              </tr>
-            </table>
-            <div style="font-family:'Segoe UI', Arial, sans-serif; font-size:15px; line-height:1.7; color:#374151;">
-              {{message}}
-            </div>
-          </td>
-        </tr>
-        <!-- Footer -->
-        <tr>
-          <td class="email-pad" bgcolor="#f8fafc" align="center" style="background-color:#f8fafc; padding: 18px 36px; border-top:1px solid #e5e7eb;">
-            <p style="margin:0; font-family:'Segoe UI', Arial, sans-serif; font-size:12px; color:#6b7280;">
-              &copy; {{current_year}} <a href="{{site_url}}" style="color:{{base_color}}; font-weight:700; text-decoration:none;">{{site_name}}</a>. All Rights Reserved.
-            </p>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
+
+
+
+  <table bgcolor="#414a51" width="100%" border="0" align="center" cellpadding="0" cellspacing="0">
+    <tbody><tr>
+      <td height="50"></td>
+    </tr>
+    <tr>
+      <td align="center" style="text-align:center;vertical-align:top;font-size:0;">
+        <table align="center" border="0" cellpadding="0" cellspacing="0">
+          <tbody><tr>
+            <td align="center" width="600">
+              <!--header-->
+              <table class="table-inner" width="95%" border="0" align="center" cellpadding="0" cellspacing="0">
+                <tbody><tr>
+                  <td bgcolor="{{base_color}}" style="border-top-left-radius:6px; border-top-right-radius:6px;text-align:center;vertical-align:top;font-size:0;" align="center">
+                    <table width="90%" border="0" align="center" cellpadding="0" cellspacing="0">
+                      <tbody><tr>
+                        <td height="20"></td>
+                      </tr>
+                      <tr>
+                        <td align="center" style="font-family: 'Open sans', Arial, sans-serif; color:#FFFFFF; font-size:16px; font-weight: bold;">This is a System Generated Email</td>
+                      </tr>
+                      <tr>
+                        <td height="20"></td>
+                      </tr>
+                    </tbody></table>
+                  </td>
+                </tr>
+              </tbody></table>
+              <!--end header-->
+              <table class="table-inner" width="95%" border="0" cellspacing="0" cellpadding="0">
+                <tbody><tr>
+                  <td bgcolor="#FFFFFF" align="center" style="text-align:center;vertical-align:top;font-size:0;">
+                    <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">
+                      <tbody><tr>
+                        <td height="35"></td>
+                      </tr>
+                      <!--logo-->
+                      <tr>
+                        <td align="center" style="vertical-align:top;font-size:0;">
+                          <a href="{{site_url}}" style="display:inline-block; background-color:#0f1214; padding:12px 22px; border-radius:8px;">
+                            <img style="display:block; line-height:0px; font-size:0px; border:0px;" src="{{logo_url}}" width="200" alt="{{site_name}}">
+                          </a>
+                        </td>
+                      </tr>
+                      <!--end logo-->
+                      <tr>
+                        <td height="40"></td>
+                      </tr>
+                      <!--headline-->
+                      <tr>
+                        <td align="center" style="font-family: 'Open Sans', Arial, sans-serif; font-size: 22px;color:#414a51;font-weight: bold;">Hello {{fullname}} ({{username}})</td>
+                      </tr>
+                      <!--end headline-->
+                      <tr>
+                        <td align="center" style="text-align:center;vertical-align:top;font-size:0;">
+                          <table width="40" border="0" align="center" cellpadding="0" cellspacing="0">
+                            <tbody><tr>
+                              <td height="20" style=" border-bottom:3px solid {{base_color}};"></td>
+                            </tr>
+                          </tbody></table>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td height="20"></td>
+                      </tr>
+                      <!--content-->
+                      <tr>
+                        <td align="left" style="font-family: 'Open sans', Arial, sans-serif; color:#7f8c8d; font-size:16px; line-height: 28px;">{{message}}</td>
+                      </tr>
+                      <!--end content-->
+                      <tr>
+                        <td height="40"></td>
+                      </tr>
+              
+                    </tbody></table>
+                  </td>
+                </tr>
+                <tr>
+                  <td height="45" align="center" bgcolor="#f4f4f4" style="border-bottom-left-radius:6px;border-bottom-right-radius:6px;">
+                    <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">
+                      <tbody><tr>
+                        <td height="10"></td>
+                      </tr>
+                      <!--preference-->
+                      <tr>
+                        <td class="preference-link" align="center" style="font-family: 'Open sans', Arial, sans-serif; color:#95a5a6; font-size:14px;">
+                          &copy; {{current_year}} <a href="{{site_url}}" style="color:{{base_color}};">{{site_name}}</a>&nbsp;. All Rights Reserved. 
+                        </td>
+                      </tr>
+                      <!--end preference-->
+                      <tr>
+                        <td height="10"></td>
+                      </tr>
+                    </tbody></table>
+                  </td>
+                </tr>
+              </tbody></table>
+            </td>
+          </tr>
+        </tbody></table>
+      </td>
+    </tr>
+    <tr>
+      <td height="60"></td>
+    </tr>
+  </tbody></table>
 HTML;
 
         DB::table('general_settings')->update([
