@@ -15,5 +15,6 @@
                 {{ isset($customPageTitle) ? __($customPageTitle) : __($pageTitle) }}
             </li>
         </ul>
+        @stack('breadcrumb_extra')
     </div>
 </section>

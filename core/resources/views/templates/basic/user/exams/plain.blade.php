@@ -29,17 +29,20 @@
         })->all();
     @endphp
 
+    @push('breadcrumb_extra')
+        <div class="exam-filter-search mx-auto mt-3" style="max-width: 560px; width: 100%;">
+            <input id="plainSearchInput" class="exam-filter-search-input" type="search" placeholder="@lang('Search questions, options, or keywords...')">
+            <button type="button" class="exam-filter-search-btn" aria-label="@lang('Search')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <path d="M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M20.9992 21.0002L16.6992 16.7002" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+        </div>
+    @endpush
+
     <section class="exam-section exam-take-page exam-flow plain-scroll-section mb-4">
         <div class="container">
-            <header class="exam-flow-header plain-flow-header mb-3">
-                <div class="exam-flow-heading plain-heading">
-                    <h2 title="{{ __($exam->title) }}">{{ __($exam->title) }}</h2>
-                </div>
-                <div class="exam-flow-tools plain-tools">
-                    <input type="search" id="plainSearchInput" class="form--control plain-ctrl" placeholder="@lang('Search questions...')">
-                </div>
-            </header>
-
             <div id="plainQuestionsRoot" class="d-flex flex-column gap-3"></div>
             <div id="plainScrollSentinel" class="text-center py-3" style="color: hsl(var(--body-color));"></div>
         </div>
