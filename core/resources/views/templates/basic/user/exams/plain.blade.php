@@ -29,7 +29,7 @@
         })->all();
     @endphp
 
-    <section class="exam-section exam-take-page exam-flow mt-2 mb-4">
+    <section class="exam-section exam-take-page exam-flow plain-scroll-section mb-4">
         <div class="container">
             <header class="exam-flow-header plain-flow-header mb-3">
                 <div class="exam-flow-heading plain-heading">
@@ -69,6 +69,10 @@
     </section>
 
     <style>
+        .exam-take-page.plain-scroll-section {
+            margin-top: 0 !important;
+            padding-top: 12px !important;
+        }
         .exam-take-page .exam-flow-header.plain-flow-header {
             display: flex;
             align-items: center;
