@@ -26,8 +26,11 @@ class CcnaV7ModulesSeeder extends Seeder
             return;
         }
 
-        // Ensure existing Cisco CCNA 200-301 stays 4th
-        Category::where('slug', 'cisco-ccna-200-301')->update(['sort_order' => 4]);
+        // Ensure existing Cisco CCNA 200-301 stays 4th with matching thumbnail
+        Category::where('slug', 'cisco-ccna-200-301')->update([
+            'sort_order' => 4,
+            'image'      => 'ccna-200-301.png',
+        ]);
 
         $newCategoryIds = [];
         $newExamIds = [];
