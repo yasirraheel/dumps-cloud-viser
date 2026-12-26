@@ -68,6 +68,38 @@ class ExamController extends Controller {
         return view('Template::user.exams.configure', compact('pageTitle', 'exam', 'questionCount', 'availableQuestionCount', 'examSettings', 'simulationAllowed', 'simulationSettings'));
     }
 
+    public function plain($slug) {
+        $exam = Exam::active()->running()->where('slug', $slug)->firstOrFail();
+        if ($exam->isLabs()) {
+            return $this->startLabsExam($exam);
+        }
+        $allQuestionIds = $this->orderedQuestionIds($exam);
+        abort_if(count($allQuestionIds) < 1, 404, 'This exam has no active questions.');
+
+        $user = auth()->user();
+        if (!$user->plan_id) {
+            $notify[] = ['error', 'You do not have any active subscription plan.'];
+            return back()->withNotify($notify);
+        }
+        if (!$user->plan?->allowsExam($exam)) {
+            $notify[] = ['error', 'Your current plan does not include this exam bank.'];
+            return to_route('pricing')->withNotify($notify);
+        }
+        if ($user->expired_date < now()->format('Y-m-d')) {
+            $notify[] = ['error', 'Your subscription plan has expired. Please renew to continue using the service.'];
+            return back()->withNotify($notify);
+        }
+
+        $allowedIds = $this->questionIdsForPlan($exam, $allQuestionIds, $user->plan);
+        abort_if(count($allowedIds) < 1, 404, 'This exam has no questions available in your current plan.');
+
+        $questionsById = Question::with('options')->whereIn('id', $allowedIds)->get()->keyBy('id');
+        $questions = collect($allowedIds)->map(fn ($id) => $questionsById->get($id))->filter()->values();
+        $pageTitle = $exam->title . ' — Plain Scroll';
+
+        return view('Template::user.exams.plain', compact('pageTitle', 'exam', 'questions'));
+    }
+
     public function resume($id) {
         $attendExam = AttendExam::where('user_id', auth()->id())
             ->where('is_submit', Status::NO)

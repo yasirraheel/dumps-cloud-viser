@@ -78,6 +78,7 @@ Route::middleware('auth')->name('user.')->group(function () {
                 Route::get('review/{id}/{index?}', 'review')->name('review');
                 Route::post('retake/{id}/{mode}', 'retake')->name('retake');
                 Route::get('start/{slug}', 'start')->name('start');
+                Route::get('plain/{slug}', 'plain')->name('plain');
                 Route::get('take/{id}', 'take')->name('take');
                 Route::get('resume/{id}', 'resume')->name('resume');
                 Route::post('begin/{slug}', 'begin')->name('begin');

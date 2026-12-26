@@ -69,10 +69,16 @@
                 <h5 class="exam-view-title">
                     <a href="{{ $examUrl }}" title="{{ __($exam->title) }}">{{ __($exam->title) }}</a>
                 </h5>
-                <div class="flex-between">
+                <div class="flex-between gap-2 flex-wrap">
                     <span class="exam-view-category">{{ __($exam?->category?->name ?? '') }}</span>
                     @if ($exam->start_at < now())
-                        <a href="{{ $examUrl }}" class="btn btn--base btn--md exam-start-link {{ $canAccessExam ? '' : 'is-locked' }}" @if (!$canAccessExam) title="@lang('This exam is locked for your current plan')" @endif>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            @if ($canAccessExam && !$exam->isLabs())
+                                <a href="{{ route('user.exam.plain', $exam->slug) }}" class="btn btn--dark btn--md" title="@lang('Open in Plain Infinite-Scroll View')">
+                                    <i class="las la-stream me-1" aria-hidden="true"></i>@lang('Plain Scroll')
+                                </a>
+                            @endif
+                            <a href="{{ $examUrl }}" class="btn btn--base btn--md exam-start-link {{ $canAccessExam ? '' : 'is-locked' }}" @if (!$canAccessExam) title="@lang('This exam is locked for your current plan')" @endif>
                             @if (!$canAccessExam)
                                 <i class="las la-lock" aria-hidden="true"></i>
                             @endif
@@ -99,6 +105,7 @@
                             </span>
                             @endif
                         </a>
+                        </div>
                     @endif
                 </div>
             </div>

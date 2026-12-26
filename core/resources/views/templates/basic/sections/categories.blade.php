@@ -6,6 +6,8 @@
                 $q->active()->running();
             },
         ])
+        ->orderBy('sort_order')
+        ->orderBy('id')
         ->get();
 @endphp
 <section class="category-section my-120">
