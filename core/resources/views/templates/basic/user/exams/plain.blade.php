@@ -29,20 +29,20 @@
         })->all();
     @endphp
 
-    @push('breadcrumb_extra')
-        <div class="exam-filter-search mx-auto mt-3" style="max-width: 560px; width: 100%;">
-            <input id="plainSearchInput" class="exam-filter-search-input" type="search" placeholder="@lang('Search questions, options, or keywords...')">
-            <button type="button" class="exam-filter-search-btn" aria-label="@lang('Search')">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                    <path d="M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                    <path d="M20.9992 21.0002L16.6992 16.7002" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </button>
-        </div>
-    @endpush
-
     <section class="exam-section exam-take-page exam-flow plain-scroll-section mb-4">
         <div class="container">
+            <div class="plain-sticky-search mb-3">
+                <div class="exam-filter-search mx-auto" style="max-width: 560px; width: 100%;">
+                    <input id="plainSearchInput" class="exam-filter-search-input" type="search" placeholder="@lang('Search questions, options, or keywords...')">
+                    <button type="button" class="exam-filter-search-btn" aria-label="@lang('Search')">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <path d="M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M20.9992 21.0002L16.6992 16.7002" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
             <div id="plainQuestionsRoot" class="d-flex flex-column gap-3"></div>
             <div id="plainScrollSentinel" class="text-center py-3" style="color: hsl(var(--body-color));"></div>
         </div>
@@ -51,7 +51,16 @@
     <style>
         .exam-take-page.plain-scroll-section {
             margin-top: 0 !important;
-            padding-top: 12px !important;
+            padding-top: 8px !important;
+        }
+        .plain-sticky-search {
+            position: sticky;
+            top: var(--header-h, 76px);
+            z-index: 997;
+            padding: 6px 0;
+            background: hsl(var(--black) / 0.88);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
         }
         .exam-take-page .exam-flow-header.plain-flow-header {
             display: flex;
