@@ -206,6 +206,15 @@ class NotifyProcess{
 		$message = str_replace("{{fullname}}", $name, $template);
 	    $message = str_replace("{{username}}", $username, $message);
 	    $message = str_replace("{{message}}", $body, $message);
+
+	    $baseColor = '#' . ltrim((string) gs('base_color'), '#');
+	    $secondaryColor = '#' . ltrim((string) gs('secondary_color'), '#');
+	    $message = str_replace("{{base_color}}", $baseColor !== '#' ? $baseColor : '#08CB00', $message);
+	    $message = str_replace("{{secondary_color}}", $secondaryColor !== '#' ? $secondaryColor : '#2D3F0E', $message);
+	    $message = str_replace("{{site_name}}", (string) (gs('site_name') ?: 'Dumps.Cloud'), $message);
+	    $message = str_replace("{{site_url}}", url('/'), $message);
+	    $message = str_replace("{{logo_url}}", asset('assets/images/logo_icon/email-logo.png'), $message);
+	    $message = str_replace("{{current_year}}", date('Y'), $message);
 	    return $message;
 	}
 
