@@ -56,8 +56,6 @@
                         <ul class="dropdown-menu dropdown-menu-end plain-dropdown-menu" aria-labelledby="plainModeBtn">
                             <li><button type="button" class="dropdown-item active" data-plain-mode="study"><i class="las la-book-open me-2" aria-hidden="true"></i>@lang('Study Mode')</button></li>
                             <li><button type="button" class="dropdown-item" data-plain-mode="practice"><i class="las la-pen me-2" aria-hidden="true"></i>@lang('Practice Mode')</button></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ route('user.exam.start', $exam->slug) }}"><i class="las la-expand me-2" aria-hidden="true"></i>@lang('Real Exam View')</a></li>
                         </ul>
                     </div>
                 </div>
@@ -78,9 +76,9 @@
             align-items: center;
             justify-content: space-between;
             flex-wrap: nowrap;
-            gap: 12px;
-            padding: 8px 14px;
-            margin-bottom: 12px;
+            gap: 10px;
+            padding: 6px 12px;
+            margin-bottom: 10px;
             border: 1px solid hsl(var(--border-color));
             border-radius: 10px;
         }
