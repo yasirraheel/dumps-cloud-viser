@@ -29,45 +29,82 @@
         })->all();
     @endphp
 
-    <section class="exam-section exam-take-page exam-flow mt-3 mb-5">
+    <section class="exam-section exam-take-page exam-flow mt-2 mb-4">
         <div class="container">
-            <header class="exam-flow-header plain-flow-header mb-4 flex-wrap gap-3">
-                <div class="exam-flow-heading">
-                    <span class="exam-kicker">{{ __($exam->category?->name ?? 'CCNA') }}</span>
-                    <h2>{{ __($exam->title) }}</h2>
+            <header class="exam-flow-header plain-flow-header mb-3">
+                <div class="exam-flow-heading plain-heading">
+                    <h2 title="{{ __($exam->title) }}">{{ __($exam->title) }}</h2>
                 </div>
-                <div class="exam-flow-tools flex-wrap gap-2">
-                    <input type="search" id="plainSearchInput" class="form--control plain-ctrl" style="width: 220px;" placeholder="@lang('Search questions...')">
-                    <select id="plainFilterSelect" class="form--control plain-ctrl" style="width: 155px;">
-                        <option value="all">@lang('All') ({{ count($plainPayload) }})</option>
-                        <option value="mcq">@lang('MCQs')</option>
-                        <option value="drag_drop">@lang('Drag & Drop')</option>
-                    </select>
-                    <button type="button" class="btn btn--base btn--sm" id="plainModeToggle">
-                        <i class="las la-book-open me-1" aria-hidden="true"></i>
-                        <span>@lang('Study Mode')</span>
-                    </button>
-                    <a href="{{ route('user.exam.start', $exam->slug) }}" class="btn btn--dark btn--sm">
-                        <i class="las la-expand me-1" aria-hidden="true"></i>@lang('Real Exam View')
-                    </a>
+                <div class="exam-flow-tools plain-tools">
+                    <input type="search" id="plainSearchInput" class="form--control plain-ctrl" placeholder="@lang('Search questions...')">
+
+                    <div class="dropdown">
+                        <button class="btn btn--dark btn--sm dropdown-toggle" type="button" id="plainFilterBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="las la-filter me-1" aria-hidden="true"></i><span id="plainFilterLabel">@lang('All') ({{ count($plainPayload) }})</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end plain-dropdown-menu" aria-labelledby="plainFilterBtn">
+                            <li><button type="button" class="dropdown-item active" data-plain-filter="all">@lang('All') ({{ count($plainPayload) }})</button></li>
+                            <li><button type="button" class="dropdown-item" data-plain-filter="mcq">@lang('MCQs')</button></li>
+                            <li><button type="button" class="dropdown-item" data-plain-filter="drag_drop">@lang('Drag & Drop')</button></li>
+                        </ul>
+                    </div>
+
+                    <div class="dropdown">
+                        <button class="btn btn--base btn--sm dropdown-toggle" type="button" id="plainModeBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="las la-book-open me-1" aria-hidden="true"></i><span id="plainModeLabel">@lang('Study Mode')</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end plain-dropdown-menu" aria-labelledby="plainModeBtn">
+                            <li><button type="button" class="dropdown-item active" data-plain-mode="study"><i class="las la-book-open me-2" aria-hidden="true"></i>@lang('Study Mode')</button></li>
+                            <li><button type="button" class="dropdown-item" data-plain-mode="practice"><i class="las la-pen me-2" aria-hidden="true"></i>@lang('Practice Mode')</button></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ route('user.exam.start', $exam->slug) }}"><i class="las la-expand me-2" aria-hidden="true"></i>@lang('Real Exam View')</a></li>
+                        </ul>
+                    </div>
                 </div>
             </header>
 
-            <div id="plainQuestionsRoot" class="d-flex flex-column gap-4"></div>
-            <div id="plainScrollSentinel" class="text-center py-4" style="color: hsl(var(--body-color));"></div>
+            <div id="plainQuestionsRoot" class="d-flex flex-column gap-3"></div>
+            <div id="plainScrollSentinel" class="text-center py-3" style="color: hsl(var(--body-color));"></div>
         </div>
     </section>
 
     <style>
         .exam-take-page .exam-flow-header.plain-flow-header {
-            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: nowrap;
+            gap: 12px;
+            padding: 8px 14px;
+            margin-bottom: 12px;
             border: 1px solid hsl(var(--border-color));
-            border-radius: 12px;
+            border-radius: 10px;
+        }
+        .plain-heading {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .plain-heading h2 {
+            font-size: 1.05rem !important;
+            line-height: 1.3 !important;
+            margin: 0 !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .plain-tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            margin: 0 !important;
         }
         .plain-ctrl {
-            height: 38px;
-            padding: 6px 12px !important;
-            font-size: 0.9rem;
+            width: 200px !important;
+            height: 34px !important;
+            padding: 0 12px !important;
+            line-height: 34px !important;
+            font-size: 0.86rem !important;
             background-color: hsl(var(--section-bg)) !important;
             color: hsl(var(--white)) !important;
             border: 1px solid hsl(var(--border-color)) !important;
@@ -78,9 +115,40 @@
             color: hsl(var(--white)) !important;
             box-shadow: none !important;
         }
-        select.plain-ctrl option {
+        .plain-dropdown-menu {
             background-color: hsl(var(--section-bg));
+            border: 1px solid hsl(var(--border-color));
+            min-width: 190px;
+        }
+        .plain-dropdown-menu .dropdown-item {
             color: hsl(var(--white));
+            font-size: 0.88rem;
+            padding: 8px 14px;
+        }
+        .plain-dropdown-menu .dropdown-item:hover,
+        .plain-dropdown-menu .dropdown-item:focus {
+            background-color: hsl(var(--base) / 0.14);
+            color: hsl(var(--base));
+        }
+        .plain-dropdown-menu .dropdown-item.active {
+            background-color: hsl(var(--base));
+            color: hsl(var(--black));
+            font-weight: 700;
+        }
+        .plain-dropdown-menu .dropdown-divider {
+            border-color: hsl(var(--border-color));
+        }
+        @media (max-width: 767px) {
+            .exam-take-page .exam-flow-header.plain-flow-header {
+                flex-wrap: wrap;
+            }
+            .plain-tools {
+                width: 100%;
+                flex-wrap: wrap;
+            }
+            .plain-ctrl {
+                flex: 1 1 140px;
+            }
         }
         .plain-opt-item {
             display: flex;
@@ -462,16 +530,25 @@
                 searchTerm = e.target.value.trim().toLowerCase();
                 applyFilter();
             });
-            document.getElementById('plainFilterSelect')?.addEventListener('change', e => {
-                filterType = e.target.value || 'all';
-                applyFilter();
+            document.querySelectorAll('[data-plain-filter]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterType = btn.dataset.plainFilter || 'all';
+                    document.querySelectorAll('[data-plain-filter]').forEach(b => b.classList.toggle('active', b === btn));
+                    const lbl = document.getElementById('plainFilterLabel');
+                    if (lbl) lbl.textContent = btn.textContent.trim();
+                    applyFilter();
+                });
             });
-            document.getElementById('plainModeToggle')?.addEventListener('click', e => {
-                studyMode = !studyMode;
-                e.currentTarget.innerHTML = studyMode
-                    ? '<i class="las la-book-open me-1" aria-hidden="true"></i><span>@lang("Study Mode")</span>'
-                    : '<i class="las la-pen me-1" aria-hidden="true"></i><span>@lang("Practice Mode")</span>';
-                applyFilter();
+            document.querySelectorAll('[data-plain-mode]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    studyMode = (btn.dataset.plainMode === 'study');
+                    document.querySelectorAll('[data-plain-mode]').forEach(b => b.classList.toggle('active', b === btn));
+                    const lbl = document.getElementById('plainModeLabel');
+                    if (lbl) lbl.textContent = btn.textContent.trim();
+                    const modeBtnIcon = document.querySelector('#plainModeBtn i');
+                    if (modeBtnIcon) modeBtnIcon.className = studyMode ? 'las la-book-open me-1' : 'las la-pen me-1';
+                    applyFilter();
+                });
             });
 
             applyFilter();
