@@ -294,11 +294,11 @@
 
                 const cleanTitle = String(q.title || '').replace(/^\d+\.\s+/, '');
                 let html = `
-                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                        <span class="badge badge--base" style="font-size: 0.95rem; padding: 6px 14px; font-weight: 700;">@lang('Question') #${q.num}</span>
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <span class="badge badge--base" style="font-size: 0.92rem; padding: 6px 14px; font-weight: 700;">@lang('Question') #${q.num}</span>
                         <span class="badge badge--dark">${q.type === 'drag_drop' ? 'Drag & Drop' : (q.type === 'multiple_selection' ? 'Multiple Choice' : 'Single Choice')}</span>
                     </div>
-                    <h4 class="mb-3" style="white-space: pre-wrap; line-height: 1.55;">${hl(cleanTitle)}</h4>
+                    <h4 class="mb-3" style="font-size: 1.06rem; font-weight: 600; white-space: pre-wrap; line-height: 1.5;">${hl(cleanTitle)}</h4>
                 `;
 
                 if (q.exhibit) {
