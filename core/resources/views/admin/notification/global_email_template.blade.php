@@ -64,12 +64,12 @@
     <script>
         var iframe = document.getElementById('iframePreview');
         var previewTokens = {
-            '{{base_color}}': '#{{ ltrim((string) gs("base_color"), "#") ?: "08CB00" }}',
-            '{{secondary_color}}': '#{{ ltrim((string) gs("secondary_color"), "#") ?: "2D3F0E" }}',
-            '{{site_name}}': @json(gs('site_name') ?: 'Dumps.Cloud'),
-            '{{site_url}}': @json(url('/')),
-            '{{logo_url}}': @json(asset('assets/images/logo_icon/email-logo.png')),
-            '{{current_year}}': @json(date('Y'))
+            '@{{base_color}}': '#{{ ltrim((string) gs("base_color"), "#") ?: "08CB00" }}',
+            '@{{secondary_color}}': '#{{ ltrim((string) gs("secondary_color"), "#") ?: "2D3F0E" }}',
+            '@{{site_name}}': @json(gs('site_name') ?: 'Dumps.Cloud'),
+            '@{{site_url}}': @json(url('/')),
+            '@{{logo_url}}': @json(asset('assets/images/logo_icon/email-logo.png')),
+            '@{{current_year}}': @json(date('Y'))
         };
         $(".emailTemplateEditor").on('input', function() {
             var htmlContent = document.getElementById('htmlInput').value;
