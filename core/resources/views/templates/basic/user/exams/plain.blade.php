@@ -29,16 +29,16 @@
         })->all();
     @endphp
 
-    <section class="exam-section exam-take-page exam-flow my-60">
+    <section class="exam-section exam-take-page exam-flow mt-3 mb-5">
         <div class="container">
-            <header class="exam-flow-header mb-4 flex-wrap gap-3">
+            <header class="exam-flow-header plain-flow-header mb-4 flex-wrap gap-3">
                 <div class="exam-flow-heading">
                     <span class="exam-kicker">{{ __($exam->category?->name ?? 'CCNA') }}</span>
                     <h2>{{ __($exam->title) }}</h2>
                 </div>
                 <div class="exam-flow-tools flex-wrap gap-2">
-                    <input type="search" id="plainSearchInput" class="form--control form-control" style="width: 220px; height: 38px;" placeholder="@lang('Search questions...')">
-                    <select id="plainFilterSelect" class="form--control form-control" style="width: 150px; height: 38px;">
+                    <input type="search" id="plainSearchInput" class="form--control plain-ctrl" style="width: 220px;" placeholder="@lang('Search questions...')">
+                    <select id="plainFilterSelect" class="form--control plain-ctrl" style="width: 155px;">
                         <option value="all">@lang('All') ({{ count($plainPayload) }})</option>
                         <option value="mcq">@lang('MCQs')</option>
                         <option value="drag_drop">@lang('Drag & Drop')</option>
@@ -59,6 +59,29 @@
     </section>
 
     <style>
+        .exam-take-page .exam-flow-header.plain-flow-header {
+            padding: 16px 20px;
+            border: 1px solid hsl(var(--border-color));
+            border-radius: 12px;
+        }
+        .plain-ctrl {
+            height: 38px;
+            padding: 6px 12px !important;
+            font-size: 0.9rem;
+            background-color: hsl(var(--section-bg)) !important;
+            color: hsl(var(--white)) !important;
+            border: 1px solid hsl(var(--border-color)) !important;
+        }
+        .plain-ctrl:focus {
+            background-color: hsl(var(--section-bg)) !important;
+            border-color: hsl(var(--base)) !important;
+            color: hsl(var(--white)) !important;
+            box-shadow: none !important;
+        }
+        select.plain-ctrl option {
+            background-color: hsl(var(--section-bg));
+            color: hsl(var(--white));
+        }
         .plain-opt-item {
             display: flex;
             align-items: flex-start;
