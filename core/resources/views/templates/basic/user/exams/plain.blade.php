@@ -57,8 +57,8 @@
             position: sticky;
             top: var(--header-h, 76px);
             z-index: 997;
-            padding: 6px 0;
-            background: hsl(var(--black) / 0.88);
+            padding: 14px 0 8px;
+            background: hsl(var(--black) / 0.92);
             -webkit-backdrop-filter: blur(8px);
             backdrop-filter: blur(8px);
         }
