@@ -37,27 +37,6 @@
                 </div>
                 <div class="exam-flow-tools plain-tools">
                     <input type="search" id="plainSearchInput" class="form--control plain-ctrl" placeholder="@lang('Search questions...')">
-
-                    <div class="dropdown">
-                        <button class="btn btn--dark btn--sm dropdown-toggle" type="button" id="plainFilterBtn" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="las la-filter me-1" aria-hidden="true"></i><span id="plainFilterLabel">@lang('All') ({{ count($plainPayload) }})</span>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end plain-dropdown-menu" aria-labelledby="plainFilterBtn">
-                            <li><button type="button" class="dropdown-item active" data-plain-filter="all">@lang('All') ({{ count($plainPayload) }})</button></li>
-                            <li><button type="button" class="dropdown-item" data-plain-filter="mcq">@lang('MCQs')</button></li>
-                            <li><button type="button" class="dropdown-item" data-plain-filter="drag_drop">@lang('Drag & Drop')</button></li>
-                        </ul>
-                    </div>
-
-                    <div class="dropdown">
-                        <button class="btn btn--base btn--sm dropdown-toggle" type="button" id="plainModeBtn" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="las la-book-open me-1" aria-hidden="true"></i><span id="plainModeLabel">@lang('Study Mode')</span>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end plain-dropdown-menu" aria-labelledby="plainModeBtn">
-                            <li><button type="button" class="dropdown-item active" data-plain-mode="study"><i class="las la-book-open me-2" aria-hidden="true"></i>@lang('Study Mode')</button></li>
-                            <li><button type="button" class="dropdown-item" data-plain-mode="practice"><i class="las la-pen me-2" aria-hidden="true"></i>@lang('Practice Mode')</button></li>
-                        </ul>
-                    </div>
                 </div>
             </header>
 
