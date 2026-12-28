@@ -341,57 +341,41 @@
             }
 
             DATA.forEach(q => {
-                const blob = [
-                    q.title,
-                    q.cli || '',
-                    ...(q.options || []).map(o => o.text),
-                    ...((q.answer_data?.items) || []),
-                    ...((q.answer_data?.targets) || []),
-                    q.explanation || ''
-                ].join(' ').toLowerCase();
-                q._blob = blob;
-                q._words = tokenize(blob);
+                const cleanTitle = String(q.title || '').replace(/^\d+\.\s+/, '');
+                const stmt = [cleanTitle, q.cli || ''].join(' ').toLowerCase();
+                q._stmt = stmt;
+                q._words = tokenize(stmt);
                 q._wordSet = new Set(q._words);
             });
 
             let activeTokens = [];
 
-            function scoreQuestion(q, query) {
-                if (!query) return 1;
-                if (q._blob.includes(query)) return 1000;
+            function scoreFallback(q, query) {
                 const qTokens = tokenize(query);
                 if (!qTokens.length) return 0;
                 if (qTokens.length === 1) {
                     const t = qTokens[0];
                     if (q._wordSet.has(t)) return 500;
-                    if (t.length >= 4 && q._words.some(w => w.includes(t) || editDistMax2(t, w) <= 1)) return 300;
+                    if (t.length >= 4 && q._words.some(w => editDistMax2(t, w) <= 1)) return 300;
                     return 0;
                 }
                 let matchedWeight = 0;
-                let exactOrPrefixCount = 0;
+                let unmatched = 0;
                 for (const t of qTokens) {
                     if (q._wordSet.has(t)) {
                         matchedWeight += 1.0;
-                        exactOrPrefixCount++;
-                    } else if (t.length >= 2 && q._words.some(w => (w.startsWith(t) || t.startsWith(w)) && Math.abs(w.length - t.length) <= 2)) {
-                        matchedWeight += 0.8;
-                        exactOrPrefixCount++;
-                    } else if (t.length >= 4) {
-                        const maxD = t.length >= 7 ? 2 : 1;
-                        if (q._words.some(w => editDistMax2(t, w) <= maxD)) {
-                            matchedWeight += 0.75;
-                            exactOrPrefixCount++;
-                        }
+                    } else if (t.length >= 2 && q._words.some(w => (w.startsWith(t) || t.startsWith(w)) && Math.abs(w.length - t.length) <= 1)) {
+                        matchedWeight += 0.85;
+                    } else if (t.length >= 4 && q._words.some(w => editDistMax2(t, w) <= (t.length >= 7 ? 2 : 1))) {
+                        matchedWeight += 0.85;
+                    } else {
+                        unmatched++;
                     }
                 }
                 const ratio = matchedWeight / qTokens.length;
-                if (qTokens.length <= 2) {
-                    return ratio >= 0.85 ? ratio * 100 : 0;
-                }
-                if (qTokens.length === 3) {
-                    return (exactOrPrefixCount >= 2 && ratio >= 0.65) ? ratio * 100 : 0;
-                }
-                return (ratio >= 0.65 && exactOrPrefixCount >= Math.max(2, qTokens.length - 4)) ? ratio * 100 : 0;
+                const maxAllowedUnmatched = qTokens.length >= 8 ? 2 : (qTokens.length >= 5 ? 1 : 0);
+                if (unmatched > maxAllowedUnmatched || ratio < 0.85) return 0;
+                return ratio * 100;
             }
 
             function hl(s) {
@@ -433,21 +417,27 @@
 
             function applyFilter() {
                 activeTokens = tokenize(searchTerm);
-                const scored = [];
-                for (const q of DATA) {
-                    if (filterType === 'mcq' && q.type === 'drag_drop') continue;
-                    if (filterType === 'drag_drop' && q.type !== 'drag_drop') continue;
-                    if (!searchTerm) {
-                        scored.push({ q, score: 1 });
+                const baseList = DATA.filter(q => {
+                    if (filterType === 'mcq' && q.type === 'drag_drop') return false;
+                    if (filterType === 'drag_drop' && q.type !== 'drag_drop') return false;
+                    return true;
+                });
+                if (!searchTerm) {
+                    filtered = baseList;
+                } else {
+                    const exactMatches = baseList.filter(q => q._stmt.includes(searchTerm));
+                    if (exactMatches.length > 0) {
+                        filtered = exactMatches;
                     } else {
-                        const sc = scoreQuestion(q, searchTerm);
-                        if (sc > 0) scored.push({ q, score: sc });
+                        const scored = [];
+                        for (const q of baseList) {
+                            const sc = scoreFallback(q, searchTerm);
+                            if (sc > 0) scored.push({ q, score: sc });
+                        }
+                        scored.sort((a, b) => b.score - a.score);
+                        filtered = scored.map(x => x.q);
                     }
                 }
-                if (searchTerm) {
-                    scored.sort((a, b) => b.score - a.score);
-                }
-                filtered = scored.map(x => x.q);
                 updateSearchCount();
                 root.innerHTML = '';
                 renderedCount = 0;
