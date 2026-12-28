@@ -205,23 +205,24 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            align-self: stretch;
-            min-width: 84px;
-            padding: 0 18px;
-            font-size: 0.95rem;
+            min-width: 78px;
+            margin: 5px 8px 5px 6px;
+            padding: 6px 16px;
+            border-radius: 6px;
+            font-size: 0.9rem;
             font-weight: 700;
             letter-spacing: 0.02em;
             color: hsl(var(--base));
-            background: hsl(var(--base) / 0.16);
-            border-left: 1px solid hsl(var(--border-color));
-            border-right: 1px solid hsl(var(--border-color));
+            background: hsl(var(--base) / 0.14);
+            border: 1px solid hsl(var(--base) / 0.45);
             white-space: nowrap;
-            transition: background-color 0.15s ease, color 0.15s ease;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
         }
         .plain-paste-btn:hover,
         .plain-paste-btn:focus-visible {
             background: hsl(var(--base));
             color: hsl(var(--black));
+            border-color: hsl(var(--base));
         }
         .plain-search-count {
             display: inline-flex;
