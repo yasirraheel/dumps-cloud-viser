@@ -32,14 +32,20 @@
     <section class="exam-section exam-take-page exam-flow plain-scroll-section mb-4">
         <div class="container">
             <div class="plain-sticky-search mb-3">
-                <div class="exam-filter-search mx-auto" style="max-width: 560px; width: 100%;">
-                    <input id="plainSearchInput" class="exam-filter-search-input" type="search" placeholder="@lang('Search questions, options, or keywords...')">
-                    <button type="button" class="exam-filter-search-btn" aria-label="@lang('Search')">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                            <path d="M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                            <path d="M20.9992 21.0002L16.6992 16.7002" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </button>
+                <div class="d-flex align-items-center justify-content-center gap-2 flex-wrap">
+                    <div class="exam-filter-search" style="max-width: 560px; width: 100%;">
+                        <input id="plainSearchInput" class="exam-filter-search-input" type="search" placeholder="@lang('Search questions, options, or keywords...')">
+                        <button type="button" id="plainPasteBtn" class="exam-filter-search-btn plain-paste-btn" title="@lang('Paste & Search')" aria-label="@lang('Paste & Search')">
+                            <i class="las la-paste"></i>
+                        </button>
+                        <button type="button" id="plainSearchBtn" class="exam-filter-search-btn" aria-label="@lang('Search')">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M20.9992 21.0002L16.6992 16.7002" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="plainSearchCount" class="plain-search-count d-none" aria-live="polite"></div>
                 </div>
             </div>
 
@@ -197,6 +203,43 @@
             border-radius: 4px;
             font-weight: 700;
         }
+        .plain-paste-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            padding-left: 6px;
+            padding-right: 10px;
+            color: hsl(var(--body-color));
+            transition: color 0.15s ease;
+        }
+        .plain-paste-btn:hover,
+        .plain-paste-btn:focus-visible {
+            color: hsl(var(--base));
+        }
+        .plain-search-count {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            border: 1px solid hsl(var(--base) / 0.45);
+            background: hsl(var(--base) / 0.12);
+            color: hsl(var(--base));
+            white-space: nowrap;
+        }
+        .plain-search-count.is-multi {
+            border-color: hsl(var(--warning, 38 92% 50%) / 0.55);
+            background: hsl(var(--warning, 38 92% 50%) / 0.14);
+            color: hsl(var(--warning, 38 92% 50%));
+        }
+        .plain-search-count.is-empty {
+            border-color: hsl(var(--danger, 0 84% 60%) / 0.45);
+            background: hsl(var(--danger, 0 84% 60%) / 0.12);
+            color: hsl(var(--danger, 0 84% 60%));
+        }
         .plain-dd-chip {
             padding: 8px 12px;
             border-radius: 8px;
@@ -267,28 +310,139 @@
                     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
             }
 
+            function tokenize(s) {
+                return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+            }
+
+            function editDistMax2(a, b) {
+                const la = a.length, lb = b.length;
+                if (Math.abs(la - lb) > 2) return 99;
+                const dp = Array.from({ length: la + 1 }, (_, i) => i);
+                for (let j = 1; j <= lb; j++) {
+                    let prev = dp[0];
+                    dp[0] = j;
+                    let rowMin = dp[0];
+                    for (let i = 1; i <= la; i++) {
+                        const cur = dp[i];
+                        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                        dp[i] = Math.min(dp[i] + 1, dp[i - 1] + 1, prev + cost);
+                        if (dp[i] < rowMin) rowMin = dp[i];
+                        prev = cur;
+                    }
+                    if (rowMin > 2) return 99;
+                }
+                return dp[la];
+            }
+
+            DATA.forEach(q => {
+                const blob = [
+                    q.title,
+                    q.cli || '',
+                    ...(q.options || []).map(o => o.text),
+                    ...((q.answer_data?.items) || []),
+                    ...((q.answer_data?.targets) || []),
+                    q.explanation || ''
+                ].join(' ').toLowerCase();
+                q._blob = blob;
+                q._words = tokenize(blob);
+                q._wordSet = new Set(q._words);
+            });
+
+            let activeTokens = [];
+
+            function scoreQuestion(q, query) {
+                if (!query) return 1;
+                if (q._blob.includes(query)) return 1000;
+                const qTokens = tokenize(query);
+                if (!qTokens.length) return 0;
+                if (qTokens.length === 1) {
+                    const t = qTokens[0];
+                    if (q._wordSet.has(t)) return 500;
+                    if (t.length >= 4 && q._words.some(w => w.includes(t) || editDistMax2(t, w) <= 1)) return 300;
+                    return 0;
+                }
+                let matchedWeight = 0;
+                let exactOrPrefixCount = 0;
+                for (const t of qTokens) {
+                    if (q._wordSet.has(t)) {
+                        matchedWeight += 1.0;
+                        exactOrPrefixCount++;
+                    } else if (t.length >= 2 && q._words.some(w => (w.startsWith(t) || t.startsWith(w)) && Math.abs(w.length - t.length) <= 2)) {
+                        matchedWeight += 0.8;
+                        exactOrPrefixCount++;
+                    } else if (t.length >= 4) {
+                        const maxD = t.length >= 7 ? 2 : 1;
+                        if (q._words.some(w => editDistMax2(t, w) <= maxD)) {
+                            matchedWeight += 0.75;
+                            exactOrPrefixCount++;
+                        }
+                    }
+                }
+                const ratio = matchedWeight / qTokens.length;
+                if (qTokens.length <= 2) {
+                    return ratio >= 0.85 ? ratio * 100 : 0;
+                }
+                if (qTokens.length === 3) {
+                    return (exactOrPrefixCount >= 2 && ratio >= 0.65) ? ratio * 100 : 0;
+                }
+                return (ratio >= 0.65 && exactOrPrefixCount >= Math.max(2, qTokens.length - 4)) ? ratio * 100 : 0;
+            }
+
             function hl(s) {
                 const safe = esc(s);
                 if (!searchTerm) return safe;
-                const re = new RegExp(esc(searchTerm).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-                return safe.replace(re, m => `<mark class="plain-search-hl">${m}</mark>`);
+                const exactPat = esc(searchTerm).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const exactRe = new RegExp(exactPat, 'gi');
+                if (exactRe.test(safe)) {
+                    exactRe.lastIndex = 0;
+                    return safe.replace(exactRe, m => `<mark class="plain-search-hl">${m}</mark>`);
+                }
+                const toks = activeTokens.filter(t => t.length >= 3).sort((a, b) => b.length - a.length);
+                if (!toks.length) return safe;
+                const tokRe = new RegExp('(' + toks.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+                return safe.replace(tokRe, m => `<mark class="plain-search-hl">${m}</mark>`);
+            }
+
+            function updateSearchCount() {
+                const countEl = document.getElementById('plainSearchCount');
+                if (!countEl) return;
+                if (!searchTerm) {
+                    countEl.classList.add('d-none');
+                    countEl.classList.remove('is-multi', 'is-empty');
+                    countEl.textContent = '';
+                    return;
+                }
+                const n = filtered.length;
+                countEl.classList.remove('d-none', 'is-multi', 'is-empty');
+                if (n === 0) {
+                    countEl.classList.add('is-empty');
+                    countEl.textContent = '0 results';
+                } else if (n === 1) {
+                    countEl.textContent = '1 result';
+                } else {
+                    countEl.classList.add('is-multi');
+                    countEl.textContent = `${n} results`;
+                }
             }
 
             function applyFilter() {
-                filtered = DATA.filter(q => {
-                    if (filterType === 'mcq' && q.type === 'drag_drop') return false;
-                    if (filterType === 'drag_drop' && q.type !== 'drag_drop') return false;
-                    if (!searchTerm) return true;
-                    const blob = [
-                        q.title,
-                        q.cli || '',
-                        ...(q.options || []).map(o => o.text),
-                        ...((q.answer_data?.items) || []),
-                        ...((q.answer_data?.targets) || []),
-                        q.explanation || ''
-                    ].join(' ').toLowerCase();
-                    return blob.includes(searchTerm);
-                });
+                activeTokens = tokenize(searchTerm);
+                const scored = [];
+                for (const q of DATA) {
+                    if (filterType === 'mcq' && q.type === 'drag_drop') continue;
+                    if (filterType === 'drag_drop' && q.type !== 'drag_drop') continue;
+                    if (!searchTerm) {
+                        scored.push({ q, score: 1 });
+                    } else {
+                        const sc = scoreQuestion(q, searchTerm);
+                        if (sc > 0) scored.push({ q, score: sc });
+                    }
+                }
+                if (searchTerm) {
+                    scored.sort((a, b) => b.score - a.score);
+                }
+                filtered = scored.map(x => x.q);
+                updateSearchCount();
                 root.innerHTML = '';
                 renderedCount = 0;
                 renderNextChunk();
@@ -520,9 +674,36 @@
                 io.observe(sentinel);
             }
 
-            document.getElementById('plainSearchInput')?.addEventListener('input', e => {
+            const plainSearchInput = document.getElementById('plainSearchInput');
+            plainSearchInput?.addEventListener('input', e => {
                 searchTerm = e.target.value.trim().toLowerCase();
                 applyFilter();
+            });
+            document.getElementById('plainSearchBtn')?.addEventListener('click', () => {
+                if (!plainSearchInput) return;
+                searchTerm = plainSearchInput.value.trim().toLowerCase();
+                applyFilter();
+            });
+            document.getElementById('plainPasteBtn')?.addEventListener('click', async () => {
+                try {
+                    if (!navigator.clipboard || !navigator.clipboard.readText) {
+                        if (typeof notify === 'function') notify('error', 'Clipboard access is not supported in this browser.');
+                        return;
+                    }
+                    const text = (await navigator.clipboard.readText() || '').trim();
+                    if (!text) {
+                        if (typeof notify === 'function') notify('info', 'Clipboard is empty.');
+                        return;
+                    }
+                    if (plainSearchInput) {
+                        plainSearchInput.value = text;
+                        plainSearchInput.focus();
+                    }
+                    searchTerm = text.toLowerCase();
+                    applyFilter();
+                } catch (err) {
+                    if (typeof notify === 'function') notify('error', 'Please allow clipboard permission to paste.');
+                }
             });
             document.querySelectorAll('[data-plain-filter]').forEach(btn => {
                 btn.addEventListener('click', () => {
