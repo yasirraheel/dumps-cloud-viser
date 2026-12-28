@@ -389,7 +389,7 @@
                 }
                 const toks = activeTokens.filter(t => t.length >= 3).sort((a, b) => b.length - a.length);
                 if (!toks.length) return safe;
-                const tokRe = new RegExp('(' + toks.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+                const tokRe = new RegExp('\\b(' + toks.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'gi');
                 return safe.replace(tokRe, m => `<mark class="plain-search-hl">${m}</mark>`);
             }
 
@@ -483,7 +483,7 @@
                         html += `
                             <div class="${cls}" data-plain-opt="${q.num}:${idx}">
                                 <span class="plain-opt-badge">${(studyMode || checked) && opt.correct ? '✓' : letter}</span>
-                                <span style="white-space: pre-wrap;">${hl(opt.text)}</span>
+                                <span style="white-space: pre-wrap;">${esc(opt.text)}</span>
                             </div>
                         `;
                     });
@@ -509,7 +509,7 @@
                                 ${st.pool.map(item => {
                                     const placed = placedSet.has(item);
                                     const sel = st.selected === item && !placed;
-                                    return `<div class="plain-dd-chip ${placed ? 'is-placed' : ''} ${sel ? 'is-selected' : ''}" draggable="${!placed}" data-dd-item-q="${q.num}" data-dd-item="${esc(item)}">${hl(item)}</div>`;
+                                    return `<div class="plain-dd-chip ${placed ? 'is-placed' : ''} ${sel ? 'is-selected' : ''}" draggable="${!placed}" data-dd-item-q="${q.num}" data-dd-item="${esc(item)}">${esc(item)}</div>`;
                                 }).join('')}
                             </div>
                         </div>
@@ -522,8 +522,8 @@
                                     if (st.checked) cls += (pl === correctMap[t]) ? ' is-correct' : ' is-wrong';
                                     return `
                                         <div class="${cls}" data-dd-target="${q.num}:${tIdx}">
-                                            <div class="small fw-bold mb-1">${hl(t)}</div>
-                                            <div class="small">${pl ? hl(pl) : '<span class="opacity-50">Drop answer here...</span>'}</div>
+                                            <div class="small fw-bold mb-1">${esc(t)}</div>
+                                            <div class="small">${pl ? esc(pl) : '<span class="opacity-50">Drop answer here...</span>'}</div>
                                         </div>
                                     `;
                                 }).join('')}
@@ -539,7 +539,7 @@
                     if (studyMode || st.checked) {
                         html += `<div class="p-3 rounded-2 mb-2" style="background: rgba(25, 135, 84, 0.12); border: 1px solid #198754;">
                             <div class="small fw-bold text-success mb-2">✓ @lang('Correct Arrangement')</div>
-                            ${targets.map(t => `<div class="small py-1"><strong>${hl(t)}</strong> ← ${hl(correctMap[t] || '')}</div>`).join('')}
+                            ${targets.map(t => `<div class="small py-1"><strong>${esc(t)}</strong> ← ${esc(correctMap[t] || '')}</div>`).join('')}
                         </div>`;
                     }
                 }
