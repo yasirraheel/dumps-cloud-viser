@@ -35,9 +35,7 @@
                 <div class="d-flex align-items-center justify-content-center gap-2 flex-wrap">
                     <div class="exam-filter-search" style="max-width: 560px; width: 100%;">
                         <input id="plainSearchInput" class="exam-filter-search-input" type="search" placeholder="@lang('Search questions, options, or keywords...')">
-                        <button type="button" id="plainPasteBtn" class="exam-filter-search-btn plain-paste-btn" title="@lang('Paste & Search')" aria-label="@lang('Paste & Search')">
-                            <i class="las la-paste"></i>
-                        </button>
+                        <button type="button" id="plainPasteBtn" class="exam-filter-search-btn plain-paste-btn" title="@lang('Paste & Search')" aria-label="@lang('Paste & Search')">@lang('Paste')</button>
                         <button type="button" id="plainSearchBtn" class="exam-filter-search-btn" aria-label="@lang('Search')">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
                                 <path d="M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -207,15 +205,23 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.15rem;
-            padding-left: 6px;
-            padding-right: 10px;
-            color: hsl(var(--body-color));
-            transition: color 0.15s ease;
+            align-self: stretch;
+            min-width: 84px;
+            padding: 0 18px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: hsl(var(--base));
+            background: hsl(var(--base) / 0.16);
+            border-left: 1px solid hsl(var(--border-color));
+            border-right: 1px solid hsl(var(--border-color));
+            white-space: nowrap;
+            transition: background-color 0.15s ease, color 0.15s ease;
         }
         .plain-paste-btn:hover,
         .plain-paste-btn:focus-visible {
-            color: hsl(var(--base));
+            background: hsl(var(--base));
+            color: hsl(var(--black));
         }
         .plain-search-count {
             display: inline-flex;
