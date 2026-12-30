@@ -90,7 +90,7 @@
                                 </span>
                             </a>
                             @if ($canAccessExam && !$exam->isLabs())
-                                <a href="{{ route('user.exam.plain', $exam->slug) }}" class="btn btn--dark btn--sm text-nowrap" title="@lang('Open in Plain Infinite-Scroll View')">@lang('Plain Scroll')</a>
+                                <a href="{{ route('user.exam.plain', $exam->slug) }}" class="btn btn--sm text-nowrap exam-plain-link" title="@lang('Open in Plain Infinite-Scroll View')">@lang('Plain Scroll')</a>
                             @endif
                         </div>
                     @endif
