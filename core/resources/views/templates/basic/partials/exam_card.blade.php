@@ -72,39 +72,26 @@
                 <div class="flex-between gap-2 flex-wrap">
                     <span class="exam-view-category">{{ __($exam?->category?->name ?? '') }}</span>
                     @if ($exam->start_at < now())
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            @if ($canAccessExam && !$exam->isLabs())
-                                <a href="{{ route('user.exam.plain', $exam->slug) }}" class="btn btn--dark btn--md" title="@lang('Open in Plain Infinite-Scroll View')">
-                                    <i class="las la-stream me-1" aria-hidden="true"></i>@lang('Plain Scroll')
-                                </a>
-                            @endif
-                            <a href="{{ $examUrl }}" class="btn btn--base btn--md exam-start-link {{ $canAccessExam ? '' : 'is-locked' }}" @if (!$canAccessExam) title="@lang('This exam is locked for your current plan')" @endif>
-                            @if (!$canAccessExam)
-                                <i class="las la-lock" aria-hidden="true"></i>
-                            @endif
-                            <span>
-                                @if ($canAccessExam)
-                                    @lang('Start Now')
-                                @else
-                                    @auth
-                                        @lang('Upgrade Plan')
-                                    @else
-                                        @lang('View Plans')
-                                    @endauth
+                        <div class="d-flex align-items-center gap-2 flex-nowrap">
+                            <a href="{{ $examUrl }}" class="btn btn--base btn--sm text-nowrap exam-start-link {{ $canAccessExam ? '' : 'is-locked' }}" @if (!$canAccessExam) title="@lang('This exam is locked for your current plan')" @endif>
+                                @if (!$canAccessExam)
+                                    <i class="las la-lock" aria-hidden="true"></i>
                                 @endif
-                            </span>
-                            @if ($canAccessExam)
-                            <span class="icon ms-2">
-                                <svg class="transform transition-transform duration-300 group-hover:translate-x-[10px]"
-                                     xmlns="http://www.w3.org/2000/svg" width="22" height="16" viewBox="0 0 26 16"
-                                     fill="none">
-                                    <path
-                                          d="M25.1922 8.6582C25.5908 8.2759 25.604 7.64287 25.2217 7.2443L18.9917 0.749164C18.6093 0.35059 17.9763 0.337402 17.5777 0.719708C17.1792 1.10201 17.166 1.73504 17.5483 2.13361L23.0861 7.90707L17.3126 13.4449C16.9141 13.8272 16.9009 14.4602 17.2832 14.8588C17.6655 15.2573 18.2985 15.2705 18.6971 14.8882L25.1922 8.6582ZM0.479171 8.43631L24.4792 8.93631L24.5208 6.93674L0.520829 6.43674L0.479171 8.43631Z"
-                                          fill="currentColor"></path>
-                                </svg>
-                            </span>
+                                <span>
+                                    @if ($canAccessExam)
+                                        @lang('Start Now')
+                                    @else
+                                        @auth
+                                            @lang('Upgrade Plan')
+                                        @else
+                                            @lang('View Plans')
+                                        @endauth
+                                    @endif
+                                </span>
+                            </a>
+                            @if ($canAccessExam && !$exam->isLabs())
+                                <a href="{{ route('user.exam.plain', $exam->slug) }}" class="btn btn--dark btn--sm text-nowrap" title="@lang('Open in Plain Infinite-Scroll View')">@lang('Plain Scroll')</a>
                             @endif
-                        </a>
                         </div>
                     @endif
                 </div>
